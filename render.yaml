@@ -16,7 +16,7 @@ services:
       - key: PYTHON_SERVICE_URL
         value: http://127.0.0.1:8000
       - key: SUPABASE_CA_CERT_PATH
-        value: apps/api/certs/prod-ca-2021.crt
+        value: /etc/secrets/prod-ca-2021.crt
       - key: AI_PROVIDER
         value: openai_compatible
       - key: AI_ALLOW_PAID_PROVIDER
