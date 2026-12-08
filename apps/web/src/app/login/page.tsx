@@ -4,125 +4,176 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Layers, Loader2, Lock, Mail } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Layers, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
-
-const DEMO_ACCOUNTS = [
-  { label: 'CRM Admin (Admin)', email: 'admin@demo.clientsphere.test' },
-  { label: 'Sales Manager (Rahul)', email: 'manager@demo.clientsphere.test' },
-  { label: 'Sales Rep (Amit)', email: 'sales@demo.clientsphere.test' },
-  { label: 'Sales Rep (Neha)', email: 'sales2@demo.clientsphere.test' },
-  { label: 'Marketing (Priya)', email: 'marketing@demo.clientsphere.test' },
-  { label: 'Support (Riya)', email: 'support@demo.clientsphere.test' },
-];
+import { PearlButton } from '@/components/ui/pearl-button';
+import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function LoginPage() {
   const router = useRouter();
   const { refetch } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setErrorMsg('');
     setLoading(true);
     try {
-      await apiFetch('/auth/login', {
+      const res = await apiFetch('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, rememberMe }),
       });
       await refetch();
-      toast.success('Signed in to ClientSphere');
-      router.push('/dashboard');
+      toast.success(`Welcome back, ${res.user?.fullName?.split(' ')[0] || 'there'}`);
+      if (res.user?.isSuperAdmin || res.user?.role === 'SUPER_ADMIN') {
+        router.push('/super-admin/dashboard');
+      } else {
+        router.push('/dashboard');
+      }
     } catch (err: any) {
-      toast.error(err.message || 'Sign in failed');
+      const msg = err.message || 'Incorrect email or password. Please try again.';
+      setErrorMsg(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-obsidian px-4 py-12">
+    <div className="min-h-screen bg-[var(--cs-bg)] text-[var(--cs-text)] flex flex-col justify-between p-4 sm:p-8">
+      <div className="mx-auto flex w-full max-w-5xl items-center justify-between">
+        <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium text-[var(--cs-text-muted)] hover:text-[var(--cs-text)]">
+          <ArrowLeft className="h-4 w-4" />
+          Return to homepage
+        </Link>
+        <ThemeToggle />
+      </div>
+
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35 }}
-        className="w-full max-w-md cs-card rounded-2xl p-8"
+        className="mx-auto my-8 w-full max-w-md cs-card rounded-3xl p-8"
       >
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30">
-            <Layers className="h-5 w-5 text-emerald-400" />
+        <div className="flex items-center gap-3 mb-6">
+          <div className="cs-card-sm flex h-11 w-11 items-center justify-center rounded-2xl text-[var(--cs-accent)]">
+            <Layers className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-lg font-semibold text-white">Sign in to ClientSphere</h1>
-            <p className="text-xs text-slate-400">Enterprise CRM Workspace</p>
+            <h1 className="text-xl font-bold">Welcome back</h1>
+            <p className="text-xs text-[var(--cs-text-muted)]">Sign in to your ClientSphere workspace</p>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">Work Email</label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className="cs-input pl-9"
-              />
-            </div>
+        {loading ? (
+          <div className="py-12 flex justify-center">
+            <NeumorphicLoader label="Signing in..." />
           </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-xs font-medium text-slate-300">Password</label>
-              <Link href="/forgot-password" className="text-xs text-emerald-400 hover:underline">
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <Lock className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="cs-input pl-9"
-              />
-            </div>
-          </div>
-
-          <button type="submit" disabled={loading} className="cs-btn-primary w-full py-2.5">
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Sign In'}
-          </button>
-        </form>
-
-        <div className="mt-6 border-t border-white/10 pt-5">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-slate-500 mb-2.5">
-            Synthetic Demo Accounts (Password: 12345678)
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword('12345678');
-                }}
-                className="rounded-lg border border-white/5 bg-white/[0.03] px-2.5 py-1.5 text-left text-[11px] text-slate-300 hover:border-emerald-500/40 hover:bg-emerald-500/10 transition-colors"
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-600 dark:text-rose-400"
               >
-                {acc.label}
-              </button>
-            ))}
-          </div>
+                {errorMsg}
+              </div>
+            )}
+
+            <div>
+              <label htmlFor="login-email" className="block text-xs font-semibold mb-1.5">
+                Work Email
+              </label>
+              <div className="relative">
+                <Mail
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--cs-text-muted)]"
+                />
+                <input
+                  id="login-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="cs-input !pl-11 !pr-4"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label htmlFor="login-password" className="text-xs font-semibold">
+                  Password
+                </label>
+                <Link href="/forgot-password" className="text-xs font-medium text-[var(--cs-accent)] hover:underline">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <Lock
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--cs-text-muted)]"
+                />
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="cs-input !pl-11 !pr-11"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((s) => !s)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--cs-text-muted)] hover:text-[var(--cs-text)]"
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2.5 text-xs text-[var(--cs-text-muted)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-400 accent-[#6D5DF6]"
+              />
+              Keep me signed in on this device
+            </label>
+
+            <PearlButton type="submit" fullWidth size="md" variant="violet" loading={loading}>
+              Sign In
+            </PearlButton>
+          </form>
+        )}
+
+        <div className="mt-6 border-t border-[var(--cs-divider)] pt-5 text-center text-xs text-[var(--cs-text-muted)]">
+          New to ClientSphere?{' '}
+          <Link href="/register" className="font-semibold text-[var(--cs-accent)] hover:underline">
+            Register your organization
+          </Link>
         </div>
       </motion.div>
+
+      <div className="text-center text-xs text-[var(--cs-text-muted)]">
+        ClientSphere Enterprise CRM
+      </div>
     </div>
   );
 }

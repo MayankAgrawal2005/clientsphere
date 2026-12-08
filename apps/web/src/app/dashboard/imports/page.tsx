@@ -4,7 +4,10 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
+import { PearlButton } from '@/components/ui/pearl-button';
+import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 
 const SAMPLE_CSV = `fullName,email,phone,companyName,jobTitle,estimatedBudgetINR,consentMarketing
 Aarav Patel,aarav.patel@techcorp.example.com,9876543299,TechCorp India,CTO,150000,true
@@ -21,7 +24,7 @@ export default function ImportsPage() {
     mutationFn: () => apiFetch('/imports/preview', { method: 'POST', body: JSON.stringify({ csvText }) }),
     onSuccess: (res) => {
       setPreviewJob(res.data);
-      toast.success('CSV validated & scored via Intelligence service');
+      toast.success('CSV validated and scored');
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -41,43 +44,41 @@ export default function ImportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Marketing CSV Import Wizard</h1>
-          <p className="text-sm text-slate-400">Normalize, deduplicate, and score leads before committing.</p>
+          <h1 className="text-2xl font-bold">CSV Lead Import</h1>
+          <p className="text-sm text-[var(--cs-text-muted)]">Validate, deduplicate, and score leads before importing into your workspace.</p>
         </div>
         <a href="/api/v1/imports/sample-csv" className="cs-btn-secondary text-xs">
           <Download className="h-3.5 w-3.5" /> Sample CSV
         </a>
       </div>
 
-      <div className="cs-card rounded-xl p-6 space-y-4">
-        <label className="block text-xs font-medium text-slate-300">Paste CSV Content (or upload below)</label>
-        <textarea
-          rows={5}
-          value={csvText}
-          onChange={(e) => setCsvText(e.target.value)}
-          className="cs-input font-mono text-xs"
-        />
-        <button onClick={() => previewMut.mutate()} disabled={previewMut.isPending} className="cs-btn-primary">
-          <Upload className="h-4 w-4" /> Preview &amp; Deduplicate
-        </button>
+      <div className="cs-card rounded-2xl p-6 space-y-4">
+        <label className="block text-xs font-semibold">Paste CSV Content</label>
+        <textarea rows={5} value={csvText} onChange={(e) => setCsvText(e.target.value)} className="cs-input font-mono text-xs" />
+        <PearlButton onClick={() => previewMut.mutate()} loading={previewMut.isPending} variant="violet">
+          <Upload className="h-4 w-4" /> Preview &amp; Validate
+        </PearlButton>
+        {previewMut.isPending && (
+          <div className="pt-2"><NeumorphicLoader label="Importing leads..." /></div>
+        )}
       </div>
 
       {previewJob && (
-        <div className="cs-card rounded-xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-white">Preview ({previewJob.totalRows} rows)</h2>
-            <button onClick={() => commitMut.mutate(previewJob.id)} disabled={commitMut.isPending} className="cs-btn-primary">
-              Commit Valid Leads (Skip Duplicates)
-            </button>
+        <div className="cs-card rounded-2xl p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold">Preview ({previewJob.totalRows} rows)</h2>
+            <PearlButton onClick={() => commitMut.mutate(previewJob.id)} loading={commitMut.isPending} variant="emerald">
+              Import Valid Leads (Skip Duplicates)
+            </PearlButton>
           </div>
           <div className="space-y-2">
             {previewJob.rows?.map((r: any) => (
-              <div key={r.id} className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2 text-xs">
-                <span>Row {r.rowNumber}: {r.normalized?.fullName || 'Invalid'} ({r.normalized?.email || '—'})</span>
-                <span className={r.status === 'VALID' ? 'text-emerald-400' : 'text-amber-400'}>
-                  {r.status} · Score {r.score} {r.errorText ? `(${r.errorText})` : ''}
+              <div key={r.id} className="cs-inset flex items-center justify-between rounded-xl px-3.5 py-2.5 text-xs">
+                <span>Row {r.rowNumber}: <strong>{r.normalized?.fullName || 'Invalid'}</strong> ({r.normalized?.email || '—'})</span>
+                <span className={r.status === 'VALID' ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-amber-600 dark:text-amber-400'}>
+                  {formatStatusLabel(r.status)} · Score {r.score} {r.errorText ? `(${r.errorText})` : ''}
                 </span>
               </div>
             ))}
@@ -85,14 +86,14 @@ export default function ImportsPage() {
         </div>
       )}
 
-      <div className="cs-card rounded-xl p-6">
-        <h2 className="text-sm font-semibold text-white mb-3">Import History</h2>
+      <div className="cs-card rounded-2xl p-6">
+        <h2 className="text-sm font-bold mb-3">Import History</h2>
         <div className="space-y-2">
           {(jobsRes?.data || []).map((j: any) => (
-            <div key={j.id} className="flex items-center justify-between text-xs border-b border-white/5 pb-2">
-              <span className="text-slate-200">{j.fileName}</span>
-              <span className="text-slate-400">
-                {j.status} · Imported: {j.importedCount} · Skipped: {j.skippedCount} · Failed: {j.failedCount}
+            <div key={j.id} className="cs-inset flex items-center justify-between rounded-xl px-4 py-2.5 text-xs">
+              <span className="font-semibold">{j.fileName}</span>
+              <span className="text-[var(--cs-text-muted)]">
+                {formatStatusLabel(j.status)} · Imported: {j.importedCount} · Skipped: {j.skippedCount} · Failed: {j.failedCount}
               </span>
             </div>
           ))}

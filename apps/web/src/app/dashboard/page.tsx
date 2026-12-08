@@ -14,13 +14,13 @@ import {
   Users,
 } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { formatINRFromPaise, formatKolkataDateTime, ROLE_LABELS, UserRole } from '@clientsphere/shared';
+import { formatINRFromPaise, formatKolkataDateTime, formatStatusLabel, ROLE_LABELS, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
 
 export default function DashboardOverviewPage() {
   const { user } = useAuth();
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['dashboard', 'reports'],
     queryFn: () => apiFetch('/reports/dashboard'),
   });
@@ -29,8 +29,17 @@ export default function DashboardOverviewPage() {
     return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-xl bg-white/5" />
+          <div key={i} className="cs-card h-28 animate-pulse rounded-2xl" />
         ))}
+      </div>
+    );
+  }
+
+  if (isError) {
+    return (
+      <div className="cs-card rounded-2xl p-8 text-center space-y-3">
+        <p className="text-sm font-semibold">Unable to load dashboard metrics right now.</p>
+        <button onClick={() => refetch()} className="cs-btn-secondary">Try Again</button>
       </div>
     );
   }
@@ -38,76 +47,91 @@ export default function DashboardOverviewPage() {
   const summary = data?.summary || {};
   const intel = data?.intelligence || {};
   const leadChartData = (summary.leadsByStatus || []).map((l: any) => ({
-    status: l.status,
+    status: formatStatusLabel(l.status),
     count: l._count,
   }));
 
-  const cards = [
-    {
-      label: 'Weighted Pipeline Forecast',
-      value: formatINRFromPaise(intel.weightedForecastPaise ?? summary.weightedForecastPaise ?? 0),
-      icon: TrendingUp,
-      accent: 'text-emerald-400',
-    },
-    {
-      label: 'Open Pipeline Value',
-      value: formatINRFromPaise(summary.openPipelinePaise ?? 0),
-      icon: Briefcase,
-      accent: 'text-cyan-400',
-    },
-    {
-      label: 'Total Leads',
-      value: String(summary.totalLeads ?? 0),
-      icon: Users,
-      accent: 'text-violet-400',
-    },
-    {
-      label: user?.role === UserRole.SUPPORT_USER ? 'Open Support Tickets' : 'Overdue Follow-ups',
-      value: String(user?.role === UserRole.SUPPORT_USER ? summary.openTicketsCount ?? 0 : summary.overdueTasksCount ?? 0),
-      icon: user?.role === UserRole.SUPPORT_USER ? LifeBuoy : AlertTriangle,
-      accent: 'text-amber-400',
-    },
-  ];
+  const firstName = user?.fullName?.trim().split(/\s+/)[0] || 'there';
+
+  const cards =
+    user?.role === UserRole.SUPPORT_USER
+      ? [
+          { label: 'Open Support Tickets', value: String(summary.openTicketsCount ?? 0), icon: LifeBuoy, accent: 'text-amber-500' },
+          { label: 'Active Customers', value: String(summary.openOpportunitiesCount ?? 0), icon: CheckCircle2, accent: 'text-emerald-500' },
+          { label: 'Pending Follow-ups', value: String(summary.overdueTasksCount ?? 0), icon: AlertTriangle, accent: 'text-rose-500' },
+          { label: 'Recent Interactions', value: String((data?.recentActivities || []).length), icon: Activity, accent: 'text-indigo-500' },
+        ]
+      : user?.role === UserRole.MARKETING_USER
+        ? [
+            { label: 'Total Leads', value: String(summary.totalLeads ?? 0), icon: Users, accent: 'text-violet-500' },
+            { label: 'Active Campaigns', value: String(summary.activeCampaignsCount ?? 0), icon: TrendingUp, accent: 'text-emerald-500' },
+            { label: 'Open Opportunities', value: String(summary.openOpportunitiesCount ?? 0), icon: Briefcase, accent: 'text-indigo-500' },
+            { label: 'Pipeline Value', value: formatINRFromPaise(summary.openPipelinePaise ?? 0), icon: BarChart3, accent: 'text-cyan-500' },
+          ]
+        : [
+            {
+              label: 'Weighted Sales Forecast',
+              value: formatINRFromPaise(intel.weightedForecastPaise ?? summary.weightedForecastPaise ?? 0),
+              icon: TrendingUp,
+              accent: 'text-emerald-500',
+            },
+            {
+              label: 'Open Pipeline Value',
+              value: formatINRFromPaise(summary.openPipelinePaise ?? 0),
+              icon: Briefcase,
+              accent: 'text-indigo-500',
+            },
+            {
+              label: 'Total Leads',
+              value: String(summary.totalLeads ?? 0),
+              icon: Users,
+              accent: 'text-violet-500',
+            },
+            {
+              label: 'Overdue Follow-ups',
+              value: String(summary.overdueTasksCount ?? 0),
+              icon: AlertTriangle,
+              accent: 'text-amber-500',
+            },
+          ];
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold text-white">
-            Welcome back, {user?.fullName}
-          </h1>
-          <p className="text-sm text-slate-400">
-            {ROLE_LABELS[user?.role as UserRole]} Workspace · Live metrics from {user?.organizationName}
+          <h1 className="text-2xl font-bold">Welcome back, {firstName}</h1>
+          <p className="text-sm text-[var(--cs-text-muted)]">
+            {ROLE_LABELS[user?.role as UserRole] || 'Team'} Workspace · {user?.organizationName}
           </p>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-300">
+        <div className="cs-card-sm inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
           <CheckCircle2 className="h-3.5 w-3.5" />
-          Intelligence Engine: {intel.source || 'active'}
+          Live Workspace Synced
         </div>
       </div>
 
       {/* KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="cs-card rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs text-slate-400">
+          <div key={c.label} className="cs-card rounded-2xl p-5">
+            <div className="flex items-center justify-between text-xs font-medium text-[var(--cs-text-muted)]">
               <span>{c.label}</span>
               <c.icon className={`h-4 w-4 ${c.accent}`} />
             </div>
-            <div className="mt-2.5 text-2xl font-semibold text-white">{c.value}</div>
+            <div className="mt-2.5 text-2xl font-bold">{c.value}</div>
           </div>
         ))}
       </div>
 
       {/* Charts & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="cs-card rounded-xl p-6 lg:col-span-2">
+        <div className="cs-card rounded-2xl p-6 lg:col-span-2">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-emerald-400" />
-              Lead Funnel Distribution
+            <h2 className="text-sm font-bold flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-[var(--cs-accent)]" />
+              Lead Funnel Overview
             </h2>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs font-semibold text-[var(--cs-text-muted)]">
               Win Rate: {Math.round((intel.winRate ?? 0) * 100)}%
             </span>
           </div>
@@ -115,38 +139,43 @@ export default function DashboardOverviewPage() {
             {leadChartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={leadChartData}>
-                  <XAxis dataKey="status" stroke="#64748b" fontSize={12} />
-                  <YAxis stroke="#64748b" fontSize={12} allowDecimals={false} />
+                  <XAxis dataKey="status" stroke="#667085" fontSize={12} />
+                  <YAxis stroke="#667085" fontSize={12} allowDecimals={false} />
                   <Tooltip
-                    contentStyle={{ backgroundColor: '#0d111a', borderColor: 'rgba(255,255,255,0.1)', borderRadius: 8 }}
+                    contentStyle={{
+                      backgroundColor: 'var(--cs-surface)',
+                      borderColor: 'var(--cs-divider)',
+                      borderRadius: 12,
+                      color: 'var(--cs-text)',
+                    }}
                   />
-                  <Bar dataKey="count" fill="#10b981" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="count" fill="#6D5DF6" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="flex h-full items-center justify-center text-xs text-slate-500">
-                No lead data available yet.
+              <div className="flex h-full items-center justify-center text-xs text-[var(--cs-text-muted)]">
+                No lead data recorded yet.
               </div>
             )}
           </div>
         </div>
 
-        <div className="cs-card rounded-xl p-6">
-          <h2 className="text-sm font-semibold text-white flex items-center gap-2 mb-4">
-            <Activity className="h-4 w-4 text-cyan-400" />
-            Recent CRM Activity
+        <div className="cs-card rounded-2xl p-6">
+          <h2 className="text-sm font-bold flex items-center gap-2 mb-4">
+            <Activity className="h-4 w-4 text-[var(--cs-accent)]" />
+            Recent Activity
           </h2>
           <div className="space-y-3">
             {(data?.recentActivities || []).slice(0, 6).map((act: any) => (
-              <div key={act.id} className="border-l-2 border-emerald-500/40 pl-3 py-0.5">
-                <div className="text-xs font-medium text-slate-200">{act.subject}</div>
-                <div className="text-[11px] text-slate-500">
-                  {act.type} · {formatKolkataDateTime(act.occurredAt)}
+              <div key={act.id} className="cs-inset rounded-xl px-3.5 py-2.5">
+                <div className="text-xs font-semibold">{act.subject}</div>
+                <div className="text-[11px] text-[var(--cs-text-muted)] mt-0.5">
+                  {formatStatusLabel(act.type)} · {formatKolkataDateTime(act.occurredAt)}
                 </div>
               </div>
             ))}
             {(data?.recentActivities || []).length === 0 && (
-              <p className="text-xs text-slate-500">No recent activities recorded.</p>
+              <p className="text-xs text-[var(--cs-text-muted)]">No recent activities recorded.</p>
             )}
           </div>
         </div>

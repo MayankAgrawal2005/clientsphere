@@ -4,30 +4,33 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Check, Play, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
+import { PearlButton } from '@/components/ui/pearl-button';
+import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 
 export default function AiAgentPage() {
   const qc = useQueryClient();
   const [goal, setGoal] = useState('Review overdue follow-ups and propose a priority task');
 
-  const { data: runsRes } = useQuery({ queryKey: ['agent-runs'], queryFn: () => apiFetch('/ai/agent/runs') });
-  const { data: toolsRes } = useQuery({ queryKey: ['mcp-tools'], queryFn: () => apiFetch('/ai/mcp/tools') });
+  const { data: runsRes, isLoading } = useQuery({ queryKey: ['agent-runs'], queryFn: () => apiFetch('/ai/agent/runs') });
 
   const startRun = useMutation({
     mutationFn: () => apiFetch('/ai/agent/runs', { method: 'POST', body: JSON.stringify({ goal }) }),
     onSuccess: () => {
-      toast.success('Follow-up Agent proposed an action awaiting your approval');
+      toast.success('Follow-up proposal generated for your review.');
       qc.invalidateQueries({ queryKey: ['agent-runs'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => toast.error(e.message || 'Unable to generate AI proposal.'),
   });
 
   const decideApproval = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: 'APPROVED' | 'REJECTED' }) =>
       apiFetch(`/ai/approvals/${id}/decide`, { method: 'POST', body: JSON.stringify({ decision }) }),
     onSuccess: (res) => {
-      toast.success(`Agent action ${res.data.status}`);
+      toast.success(`Proposal ${formatStatusLabel(res.data.status)}`);
       qc.invalidateQueries({ queryKey: ['agent-runs'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -35,47 +38,58 @@ export default function AiAgentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold text-white">Stateful Sales Follow-up Agent &amp; MCP Tools</h1>
-        <p className="text-sm text-slate-400">
-          Bounded state machine with checkpoints. Consequential write actions require explicit human approval.
+        <h1 className="text-2xl font-bold">AI Follow-up Assistant</h1>
+        <p className="text-sm text-[var(--cs-text-muted)]">
+          Generate intelligent follow-up recommendations. Actions only execute after your explicit approval.
         </p>
       </div>
 
-      <div className="cs-card rounded-xl p-5 flex flex-wrap gap-3">
+      <div className="cs-card rounded-2xl p-5 flex flex-wrap gap-3 items-center">
         <input value={goal} onChange={(e) => setGoal(e.target.value)} className="cs-input flex-1 min-w-[260px]" />
-        <button onClick={() => startRun.mutate()} disabled={startRun.isPending} className="cs-btn-primary">
-          <Play className="h-4 w-4" /> Run Follow-up Agent
-        </button>
+        <PearlButton onClick={() => startRun.mutate()} loading={startRun.isPending} variant="violet">
+          <Play className="h-4 w-4" /> Generate AI Proposal
+        </PearlButton>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-4">
+      {isLoading ? (
+        <div className="cs-card rounded-2xl py-12 flex justify-center"><NeumorphicLoader label="Loading proposals..." /></div>
+      ) : (
+        <div className="space-y-4">
           {(runsRes?.data || []).map((run: any) => (
-            <div key={run.id} className="cs-card rounded-xl p-5 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-white flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-violet-400" /> {run.goal}
+            <div key={run.id} className="cs-card rounded-2xl p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm font-bold flex items-center gap-2">
+                  <Bot className="h-4 w-4 text-[var(--cs-accent)]" /> {run.goal}
                 </span>
-                <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-xs text-violet-300">{run.status}</span>
+                <span className="cs-inset rounded-full px-3 py-0.5 text-xs font-semibold text-[var(--cs-accent)]">
+                  {formatStatusLabel(run.status)}
+                </span>
               </div>
 
               {run.approvals?.map((app: any) => (
-                <div key={app.id} className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs">
-                  <div className="font-semibold text-amber-300">Proposed Action: {app.actionType} ({app.status})</div>
-                  <pre className="mt-1.5 text-[11px] text-slate-300 overflow-x-auto">
-                    {JSON.stringify(app.proposalJson?.args, null, 2)}
-                  </pre>
+                <div key={app.id} className="cs-inset rounded-2xl p-4 text-xs space-y-2">
+                  <div className="font-bold text-amber-600 dark:text-amber-400">
+                    Proposed Action: {formatStatusLabel(app.actionType)} ({formatStatusLabel(app.status)})
+                  </div>
+                  <div className="text-[var(--cs-text)]">
+                    <strong>Task:</strong> {app.proposalJson?.args?.title || 'Follow-up action'}
+                  </div>
+                  {app.proposalJson?.args?.description && (
+                    <div className="text-[var(--cs-text-muted)]">{app.proposalJson.args.description}</div>
+                  )}
                   {app.status === 'PENDING' && (
-                    <div className="mt-3 flex gap-2">
-                      <button
+                    <div className="pt-2 flex gap-2">
+                      <PearlButton
+                        size="sm"
+                        variant="emerald"
                         onClick={() => decideApproval.mutate({ id: app.id, decision: 'APPROVED' })}
-                        className="cs-btn-primary px-3 py-1 text-xs"
+                        loading={decideApproval.isPending}
                       >
                         <Check className="h-3.5 w-3.5" /> Approve &amp; Execute
-                      </button>
+                      </PearlButton>
                       <button
                         onClick={() => decideApproval.mutate({ id: app.id, decision: 'REJECTED' })}
-                        className="cs-btn-secondary px-3 py-1 text-xs"
+                        className="cs-btn-secondary px-3 py-1.5 text-xs"
                       >
                         <X className="h-3.5 w-3.5" /> Reject
                       </button>
@@ -86,18 +100,7 @@ export default function AiAgentPage() {
             </div>
           ))}
         </div>
-
-        <div className="cs-card rounded-xl p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-white">MCP Tool Registry</h2>
-          {(toolsRes?.tools || []).map((t: any) => (
-            <div key={t.name} className="rounded-lg bg-white/5 p-3 text-xs">
-              <div className="font-mono text-emerald-400">{t.name}</div>
-              <div className="text-[10px] text-amber-300 mt-0.5">{t.mode}</div>
-              <div className="text-slate-400 mt-1">{t.description}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

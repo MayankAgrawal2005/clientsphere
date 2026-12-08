@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { TicketPriority, TicketStatus } from '@clientsphere/shared';
+import { formatStatusLabel, TicketPriority, TicketStatus } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
+import { PearlButton } from '@/components/ui/pearl-button';
 
 export default function SupportPage() {
   const qc = useQueryClient();
@@ -50,25 +51,25 @@ export default function SupportPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold text-white">Customer Support &amp; Onboarding</h1>
-          <p className="text-sm text-slate-400">Post-sale customer onboarding checklists and support ticket resolution.</p>
+          <h1 className="text-2xl font-bold">Customer Support &amp; Onboarding</h1>
+          <p className="text-sm text-[var(--cs-text-muted)]">Manage post-sale customer onboarding checklists and support tickets.</p>
         </div>
-        <button onClick={() => setShowCreate(true)} className="cs-btn-primary"><Plus className="h-4 w-4" /> New Ticket</button>
+        <PearlButton onClick={() => setShowCreate(true)} variant="violet"><Plus className="h-4 w-4" /> New Ticket</PearlButton>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="cs-card rounded-xl p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-white">Support Tickets</h2>
+        <div className="cs-card rounded-2xl p-6 space-y-3">
+          <h2 className="text-sm font-bold">Support Tickets</h2>
           {(ticketsRes?.data || []).map((t: any) => (
-            <div key={t.id} className="rounded-lg border border-white/5 bg-white/[0.02] p-3.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-emerald-400">{t.ticketRef} · {t.priority}</span>
-                <span className="text-xs text-slate-400">{t.status}</span>
+            <div key={t.id} className="cs-card-sm rounded-xl p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[var(--cs-accent)]">{t.ticketRef} · {formatStatusLabel(t.priority)}</span>
+                <span className="cs-inset rounded-full px-2.5 py-0.5 font-semibold">{formatStatusLabel(t.status)}</span>
               </div>
-              <div className="mt-1 text-sm font-medium text-white">{t.subject}</div>
-              <p className="mt-1 text-xs text-slate-400">{t.description}</p>
+              <div className="mt-1.5 text-sm font-bold">{t.subject}</div>
+              <p className="mt-1 text-xs text-[var(--cs-text-muted)]">{t.description}</p>
               {t.status !== 'RESOLVED' && (
-                <button onClick={() => resolveTicket.mutate(t.id)} className="cs-btn-secondary mt-3 px-2.5 py-1 text-xs">
+                <button onClick={() => resolveTicket.mutate(t.id)} className="cs-btn-secondary mt-3 px-3 py-1 text-xs">
                   Mark Resolved
                 </button>
               )}
@@ -76,16 +77,18 @@ export default function SupportPage() {
           ))}
         </div>
 
-        <div className="cs-card rounded-xl p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-white">Customer Onboarding</h2>
+        <div className="cs-card rounded-2xl p-6 space-y-3">
+          <h2 className="text-sm font-bold">Customer Onboarding</h2>
           {(onboardingRes?.data || []).map((ob: any) => (
-            <div key={ob.id} className="rounded-lg border border-white/5 bg-white/[0.02] p-3.5">
+            <div key={ob.id} className="cs-card-sm rounded-xl p-4">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-white">{ob.company?.name}</span>
-                <span className="text-xs text-cyan-400">{ob.status}</span>
+                <span className="text-sm font-bold">{ob.company?.name}</span>
+                <span className="cs-inset rounded-full px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  {formatStatusLabel(ob.status)}
+                </span>
               </div>
-              <div className="text-xs text-slate-400 mt-0.5">Deal: {ob.opportunity?.title}</div>
-              <ul className="mt-2 space-y-1 text-xs text-slate-300">
+              <div className="text-xs text-[var(--cs-text-muted)] mt-0.5">Deal: {ob.opportunity?.title}</div>
+              <ul className="mt-2.5 space-y-1 text-xs">
                 {(ob.checklistJson || []).map((c: any, i: number) => (
                   <li key={i}>{c.done ? '✓' : '○'} {c.step}</li>
                 ))}
@@ -96,14 +99,14 @@ export default function SupportPage() {
       </div>
 
       {showCreate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <div className="cs-card w-full max-w-md rounded-2xl p-6 space-y-4">
-            <h3 className="text-lg font-semibold text-white">Create Support Ticket</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="cs-card w-full max-w-md rounded-3xl p-6 space-y-4">
+            <h3 className="text-lg font-bold">Create Support Ticket</h3>
             <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject *" className="cs-input" />
             <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description *" className="cs-input" />
             <div className="flex justify-end gap-2">
               <button onClick={() => setShowCreate(false)} className="cs-btn-secondary">Cancel</button>
-              <button onClick={() => createTicket.mutate()} disabled={!subject || !description} className="cs-btn-primary">Create</button>
+              <PearlButton onClick={() => createTicket.mutate()} disabled={!subject || !description} loading={createTicket.isPending} variant="violet">Create</PearlButton>
             </div>
           </div>
         </div>
