@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'crypto';
+import { hasPermission, UserRole } from '@clientsphere/shared';
 import { detectPromptInjection, deterministicEmbedding } from '../services/ai.service';
 import { computeExplainableLeadScore } from '../routes/leads.routes';
 import { verifyRazorpayWebhookSignature } from '../services/razorpay.service';
@@ -39,5 +40,27 @@ describe('ClientSphere API security & domain logic', () => {
       expect(verifyRazorpayWebhookSignature(payload, sig)).toBe(true);
     }
     expect(verifyRazorpayWebhookSignature(payload, 'bad_signature')).toBe(false);
+  });
+
+  it('enforces strict role separation between Marketing, Sales Manager, and Sales Rep', () => {
+    expect(hasPermission(UserRole.MARKETING_USER, 'lead:create')).toBe(true);
+    expect(hasPermission(UserRole.MARKETING_USER, 'lead:assign')).toBe(false);
+    expect(hasPermission(UserRole.MARKETING_USER, 'lead:convert')).toBe(false);
+
+    expect(hasPermission(UserRole.SALES_MANAGER, 'lead:assign')).toBe(true);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'opportunity:assign')).toBe(true);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'lead:create')).toBe(false);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'lead:convert')).toBe(false);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'opportunity:write')).toBe(false);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'quotation:write')).toBe(false);
+    expect(hasPermission(UserRole.SALES_MANAGER, 'payment:request')).toBe(false);
+
+    expect(hasPermission(UserRole.SALES_REP, 'lead:create')).toBe(false);
+    expect(hasPermission(UserRole.SALES_REP, 'lead:assign')).toBe(false);
+    expect(hasPermission(UserRole.SALES_REP, 'opportunity:assign')).toBe(false);
+    expect(hasPermission(UserRole.SALES_REP, 'lead:convert')).toBe(true);
+    expect(hasPermission(UserRole.SALES_REP, 'opportunity:write')).toBe(true);
+    expect(hasPermission(UserRole.SALES_REP, 'quotation:write')).toBe(true);
+    expect(hasPermission(UserRole.SALES_REP, 'payment:request')).toBe(true);
   });
 });

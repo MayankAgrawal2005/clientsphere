@@ -320,3 +320,119 @@ opportunitiesRouter.post('/:id/collaborators', requirePermission('opportunity:co
     next(err);
   }
 });
+
+opportunitiesRouter.post('/:id/assign', requirePermission('opportunity:assign'), async (req, res, next) => {
+  try {
+    const schema = z.object({ ownerId: z.string().uuid(), reason: z.string().max(300).optional() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Valid Sales Representative ID required');
+
+    const [opp, targetMember] = await Promise.all([
+      prisma.opportunity.findFirst({ where: { id: String(req.params.id), organizationId: req.auth!.orgId, deletedAt: null } }),
+      prisma.organizationMembership.findUnique({
+        where: { organizationId_userId: { organizationId: req.auth!.orgId, userId: parsed.data.ownerId } },
+        include: { user: { select: { fullName: true, isActive: true } } },
+      }),
+    ]);
+
+    if (!opp) throw new AppError(404, 'NOT_FOUND', 'Opportunity not found');
+    if (!targetMember || !targetMember.isActive || !targetMember.user.isActive || targetMember.role !== UserRole.SALES_REP) {
+      throw new AppError(400, 'INVALID_OWNER', 'Opportunities can only be assigned to an active Sales Representative.');
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const u = await tx.opportunity.update({
+        where: { id: opp.id },
+        data: { ownerId: parsed.data.ownerId, version: { increment: 1 } },
+        include: {
+          stage: true,
+          company: { select: { id: true, name: true } },
+          owner: { select: { id: true, fullName: true, email: true } },
+        },
+      });
+      await tx.activity.create({
+        data: {
+          organizationId: req.auth!.orgId,
+          type: 'NOTE',
+          subject: `Opportunity assigned to ${targetMember.user.fullName}`,
+          description: parsed.data.reason ?? null,
+          createdById: req.auth!.userId,
+          opportunityId: opp.id,
+          companyId: opp.companyId,
+        },
+      });
+      await tx.notification.create({
+        data: {
+          organizationId: req.auth!.orgId,
+          userId: parsed.data.ownerId,
+          title: 'Opportunity assigned to you',
+          message: `${opp.title} was assigned to you by ${req.auth!.fullName}.`,
+          linkUrl: '/dashboard/pipeline',
+        },
+      });
+      return u;
+    });
+
+    await recordAuditLog({
+      organizationId: req.auth!.orgId,
+      actorId: req.auth!.userId,
+      action: 'OPPORTUNITY_ASSIGNED',
+      entityType: 'Opportunity',
+      entityId: opp.id,
+      metadata: { fromOwnerId: opp.ownerId, toOwnerId: parsed.data.ownerId },
+      requestId: req.requestId,
+    });
+
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+opportunitiesRouter.patch('/:id', requirePermission('opportunity:write'), async (req, res, next) => {
+  try {
+    const schema = z.object({
+      title: z.string().min(2).max(200).optional(),
+      expectedValuePaise: z.number().int().nonnegative().nullable().optional(),
+      expectedCloseDate: z.string().datetime().nullable().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid opportunity update');
+
+    const opp = await prisma.opportunity.findFirst({
+      where: { id: String(req.params.id), organizationId: req.auth!.orgId, deletedAt: null },
+      include: { members: true },
+    });
+    if (!opp) throw new AppError(404, 'NOT_FOUND', 'Opportunity not found');
+    const isMember = opp.members.some((m) => m.userId === req.auth!.userId && m.canEdit);
+    if (req.auth!.role === UserRole.SALES_REP && opp.ownerId !== req.auth!.userId && !isMember) {
+      throw new AppError(403, 'FORBIDDEN', 'You can only edit your assigned opportunities.');
+    }
+
+    const updated = await prisma.opportunity.update({
+      where: { id: opp.id },
+      data: {
+        ...(parsed.data.title ? { title: parsed.data.title.trim() } : {}),
+        ...(parsed.data.expectedValuePaise !== undefined ? { expectedValuePaise: parsed.data.expectedValuePaise } : {}),
+        ...(parsed.data.expectedCloseDate !== undefined
+          ? { expectedCloseDate: parsed.data.expectedCloseDate ? new Date(parsed.data.expectedCloseDate) : null }
+          : {}),
+        version: { increment: 1 },
+      },
+    });
+
+    await recordAuditLog({
+      organizationId: req.auth!.orgId,
+      actorId: req.auth!.userId,
+      action: 'OPPORTUNITY_UPDATED',
+      entityType: 'Opportunity',
+      entityId: opp.id,
+      metadata: parsed.data,
+      requestId: req.requestId,
+    });
+
+    res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});

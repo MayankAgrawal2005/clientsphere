@@ -31,6 +31,7 @@ export type Permission =
   | 'opportunity:read'
   | 'opportunity:read_all'
   | 'opportunity:write'
+  | 'opportunity:assign'
   | 'opportunity:collaborate'
   | 'quotation:read'
   | 'quotation:write'
@@ -71,6 +72,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'opportunity:read',
     'opportunity:read_all',
     'opportunity:write',
+    'opportunity:assign',
     'opportunity:collaborate',
     'quotation:read',
     'quotation:write',
@@ -90,20 +92,14 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'ai:approve',
     'lead:read',
     'lead:read_all',
-    'lead:update',
     'lead:assign',
-    'lead:convert',
     'contact:read',
-    'contact:write',
     'company:read',
-    'company:write',
     'opportunity:read',
     'opportunity:read_all',
-    'opportunity:write',
+    'opportunity:assign',
     'opportunity:collaborate',
     'quotation:read',
-    'quotation:write',
-    'payment:request',
     'payment:read',
     'reports:read',
     'reports:export',
@@ -133,7 +129,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'lead:read',
     'lead:read_all',
     'lead:update',
-    'lead:assign',
     'lead:import',
     'contact:read',
     'company:read',

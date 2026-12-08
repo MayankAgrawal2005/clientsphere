@@ -345,10 +345,10 @@ leadsRouter.post('/bulk-assign', requirePermission('lead:assign'), async (req, r
 
     const targetMember = await prisma.organizationMembership.findUnique({
       where: { organizationId_userId: { organizationId: req.auth!.orgId, userId: parsed.data.ownerId } },
-      include: { user: { select: { fullName: true } } },
+      include: { user: { select: { fullName: true, isActive: true } } },
     });
-    if (!targetMember || !targetMember.isActive) {
-      throw new AppError(400, 'INVALID_OWNER', 'Target employee is not active in this organization');
+    if (!targetMember || !targetMember.isActive || !targetMember.user.isActive || targetMember.role !== UserRole.SALES_REP) {
+      throw new AppError(400, 'INVALID_OWNER', 'Leads can only be assigned to an active Sales Representative.');
     }
 
     const leads = await prisma.lead.findMany({
@@ -414,13 +414,13 @@ leadsRouter.post('/:id/assign', requirePermission('lead:assign'), async (req, re
       prisma.lead.findFirst({ where: { id: String(req.params.id), organizationId: req.auth!.orgId, deletedAt: null } }),
       prisma.organizationMembership.findUnique({
         where: { organizationId_userId: { organizationId: req.auth!.orgId, userId: parsed.data.ownerId } },
-        include: { user: { select: { fullName: true } } },
+        include: { user: { select: { fullName: true, isActive: true } } },
       }),
     ]);
 
     if (!lead) throw new AppError(404, 'NOT_FOUND', 'Lead not found');
-    if (!targetMember || !targetMember.isActive) {
-      throw new AppError(400, 'INVALID_OWNER', 'Target user is not an active member of this organization');
+    if (!targetMember || !targetMember.isActive || !targetMember.user.isActive || targetMember.role !== UserRole.SALES_REP) {
+      throw new AppError(400, 'INVALID_OWNER', 'Leads can only be assigned to an active Sales Representative.');
     }
 
     const updated = await prisma.$transaction(async (tx) => {

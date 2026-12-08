@@ -52,7 +52,14 @@ reportsRouter.get('/dashboard', requirePermission('reports:read'), async (req, r
         : prisma.lead.groupBy({ by: ['status'], where: leadWhere, _count: true }),
       isSupport || isRep
         ? Promise.resolve(0)
-        : prisma.lead.count({ where: { organizationId: orgId, deletedAt: null, ownerId: null } }),
+        : prisma.lead.count({
+            where: {
+              organizationId: orgId,
+              deletedAt: null,
+              ownerId: null,
+              status: { in: ['NEW', 'CONTACTED', 'QUALIFIED'] },
+            },
+          }),
       isSupport
         ? Promise.resolve([])
         : prisma.opportunity.findMany({

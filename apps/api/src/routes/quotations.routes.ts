@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { authenticate, requirePermission } from '../middleware/auth';
 import { AppError } from '../middleware/error';
-import { createSandboxPaymentLink } from '../services/razorpay.service';
+import { createSandboxPaymentLink, reconcilePaymentRequest } from '../services/razorpay.service';
 import { buildBrandedEmailHtml, sendTransactionalEmail } from '../services/brevo.service';
 import { emitDomainEvent } from '../services/automation.service';
 import { getQuotationScopeWhere } from '../lib/scope';
@@ -149,7 +149,7 @@ quotationsRouter.use(authenticate);
 quotationsRouter.get('/', requirePermission('quotation:read'), async (req, res, next) => {
   try {
     const scopeWhere = getQuotationScopeWhere(req.auth!);
-    const quotations = await prisma.quotation.findMany({
+    let quotations = await prisma.quotation.findMany({
       where: scopeWhere,
       include: {
         opportunity: {
@@ -169,6 +169,35 @@ quotationsRouter.get('/', requirePermission('quotation:read'), async (req, res, 
       },
       orderBy: { createdAt: 'desc' },
     });
+
+    // Bounded reconciliation of pending Razorpay links on load
+    const pendingPrs = quotations
+      .flatMap((q) => q.paymentRequests)
+      .filter((pr) => pr.status === 'LINK_CREATED' || pr.status === 'PENDING')
+      .slice(0, 5);
+    if (pendingPrs.length > 0) {
+      await Promise.all(pendingPrs.map((pr) => reconcilePaymentRequest(pr.id).catch(() => null)));
+      quotations = await prisma.quotation.findMany({
+        where: scopeWhere,
+        include: {
+          opportunity: {
+            select: {
+              id: true,
+              title: true,
+              ownerId: true,
+              company: { select: { id: true, name: true } },
+              contacts: { where: { isPrimary: true }, include: { contact: { select: { fullName: true, email: true } } }, take: 1 },
+            },
+          },
+          items: true,
+          paymentRequests: {
+            orderBy: { createdAt: 'desc' },
+            include: { transactions: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+    }
 
     const enriched = quotations.map((q) => {
       const paidPaise = q.paymentRequests.reduce(
@@ -336,6 +365,30 @@ quotationsRouter.patch('/:id/status', requirePermission('quotation:write'), asyn
     }
 
     res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+quotationsRouter.post('/:id/reconcile', requirePermission('quotation:read'), async (req, res, next) => {
+  try {
+    const scopeWhere = getQuotationScopeWhere(req.auth!);
+    const qt = await prisma.quotation.findFirst({
+      where: { AND: [scopeWhere, { id: String(req.params.id) }] },
+      include: { paymentRequests: { orderBy: { createdAt: 'desc' } } },
+    });
+    if (!qt) throw new AppError(404, 'NOT_FOUND', 'Quotation not found');
+
+    const results = [];
+    for (const pr of qt.paymentRequests.slice(0, 5)) {
+      if (pr.status === 'LINK_CREATED' || pr.status === 'PENDING') {
+        results.push(await reconcilePaymentRequest(pr.id).catch(() => pr));
+      } else {
+        results.push(pr);
+      }
+    }
+
+    res.json({ data: results });
   } catch (err) {
     next(err);
   }
