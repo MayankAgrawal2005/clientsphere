@@ -1,0 +1,20 @@
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY package.json package-lock.json* tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY apps/worker/package.json apps/worker/
+COPY prisma ./prisma
+RUN npm install --workspace=@clientsphere/shared --workspace=@clientsphere/worker --include-workspace-root
+COPY packages/shared ./packages/shared
+COPY apps/worker ./apps/worker
+RUN npx prisma generate --schema=prisma/schema.prisma
+RUN npm --workspace=@clientsphere/shared run build && npm --workspace=@clientsphere/worker run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+RUN addgroup -S nodejs && adduser -S appuser -G nodejs
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /app/apps/worker/dist ./apps/worker/dist
+USER appuser
+CMD ["node", "apps/worker/dist/index.js"]

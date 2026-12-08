@@ -1,0 +1,43 @@
+name: ClientSphere CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Python dependencies
+        run: pip install -r apps/intelligence/requirements.txt
+
+      - name: Generate Prisma Client
+        run: npm run db:generate
+
+      - name: Secret Scan
+        run: npm run secret:check
+
+      - name: Typecheck & Lint
+        run: npm run typecheck
+
+      - name: Run Unit & AI Evaluation Tests
+        run: |
+          npm run test
+          npm run ai:eval
+
+      - name: Build All Services
+        run: npm run build

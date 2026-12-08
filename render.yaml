@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: clientsphere-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/docker/Dockerfile.api
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JOB_PROCESSING_MODE
+        value: postgres_outbox
+      - key: AI_PROVIDER
+        value: mock
+      - key: PAYMENTS_ENABLED
+        value: "false"
