@@ -133,13 +133,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen bg-[var(--cs-bg)] text-[var(--cs-text)]">
-      {/* Sidebar */}
+      {/* Sidebar — 100dvh fixed 3-part layout: header, scrollable nav, pinned footer */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[var(--cs-divider)] bg-[var(--cs-bg-secondary)] transition-all duration-200 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden border-r border-[var(--cs-divider)] bg-[var(--cs-bg-secondary)] transition-all duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'w-20' : 'w-64'}`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-[var(--cs-divider)] px-4">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-[var(--cs-divider)] px-4">
           <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
             <div className="cs-card-sm flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--cs-accent)]">
               <Layers className="h-4 w-4" />
@@ -158,7 +158,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
+        <nav className="flex-1 min-h-0 space-y-1 p-3 overflow-y-auto">
           {allowedNav.map((item) => {
             const active = pathname === item.href;
             return (
@@ -180,7 +180,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           })}
         </nav>
 
-        <div className="border-t border-[var(--cs-divider)] p-4">
+        <div className="shrink-0 border-t border-[var(--cs-divider)] p-4">
           {!collapsed && (
             <div className="mb-3">
               <div className="text-xs font-bold truncate">{user.fullName}</div>

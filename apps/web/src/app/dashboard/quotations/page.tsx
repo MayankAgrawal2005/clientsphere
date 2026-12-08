@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, CreditCard, ExternalLink, FileText, Plus, Send, Trash2 } from 'lucide-react';
+import { Copy, CreditCard, ExternalLink, FileText, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatINRFromPaise, formatKolkataDateTime, formatStatusLabel, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
@@ -102,6 +102,16 @@ export default function QuotationsPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const reconcileMut = useMutation({
+    mutationFn: (id: string) => apiFetch(`/quotations/${id}/reconcile`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('Payment status synced');
+      qc.invalidateQueries({ queryKey: ['quotations'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
+    },
+    onError: (e: any) => toast.error(e.message || 'Unable to check payment status'),
+  });
+
   const payLinkMut = useMutation({
     mutationFn: () =>
       apiFetch(`/quotations/${payTarget.id}/payment-link`, {
@@ -168,23 +178,45 @@ export default function QuotationsPage() {
                     {q.opportunity?.company?.name} · Valid until {formatKolkataDateTime(q.validUntil)}
                     {q.paidPaise > 0 && ` · Paid: ${formatINRFromPaise(q.paidPaise)} · Outstanding: ${formatINRFromPaise(q.outstandingPaise)}`}
                   </div>
-                  {latestPay?.paymentLinkUrl && (
+                  {latestPay && (
                     <div className="flex flex-wrap items-center gap-2 pt-1 text-xs">
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        Payment ({formatStatusLabel(latestPay.status)}):
+                      <span className={`font-semibold ${
+                        q.outstandingPaise === 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}>
+                        {q.outstandingPaise === 0
+                          ? 'Payment Completed'
+                          : q.paidPaise > 0
+                            ? 'Partially Paid'
+                            : 'Awaiting Payment'}
+                        {latestPay.transactions?.[0]?.providerPaymentId ? ` · Ref: ${latestPay.transactions[0].providerPaymentId}` : ''}
                       </span>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard.writeText(latestPay.paymentLinkUrl);
-                          toast.success('Payment link copied');
-                        }}
-                        className="cs-btn-secondary px-2.5 py-1 text-[11px]"
-                      >
-                        <Copy className="h-3 w-3" /> Copy Link
-                      </button>
-                      <a href={latestPay.paymentLinkUrl} target="_blank" rel="noreferrer" className="cs-btn-secondary px-2.5 py-1 text-[11px]">
-                        <ExternalLink className="h-3 w-3" /> Open Link
-                      </a>
+                      {latestPay.paymentLinkUrl && q.outstandingPaise > 0 && (
+                        <>
+                          <button
+                            onClick={() => {
+                              navigator.clipboard.writeText(latestPay.paymentLinkUrl);
+                              toast.success('Payment link copied');
+                            }}
+                            className="cs-btn-secondary px-2.5 py-1 text-[11px]"
+                          >
+                            <Copy className="h-3 w-3" /> Copy Link
+                          </button>
+                          <a href={latestPay.paymentLinkUrl} target="_blank" rel="noreferrer" className="cs-btn-secondary px-2.5 py-1 text-[11px]">
+                            <ExternalLink className="h-3 w-3" /> Open Link
+                          </a>
+                        </>
+                      )}
+                      {q.outstandingPaise > 0 && (
+                        <button
+                          onClick={() => reconcileMut.mutate(q.id)}
+                          disabled={reconcileMut.isPending}
+                          className="cs-btn-secondary px-2.5 py-1 text-[11px]"
+                        >
+                          <RefreshCw className="h-3 w-3" /> Check Payment Status
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

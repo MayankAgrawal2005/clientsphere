@@ -137,9 +137,9 @@ export default function SuperAdminDashboardPage() {
 
   return (
     <div className="flex min-h-screen bg-[var(--cs-bg)] text-[var(--cs-text)]">
-      {/* Sidebar */}
-      <aside className="hidden lg:flex w-64 flex-col border-r border-[var(--cs-divider)] bg-[var(--cs-bg-secondary)] p-4">
-        <div className="flex items-center gap-2.5 px-2 pb-6">
+      {/* Sidebar — 100dvh fixed 3-part layout */}
+      <aside className="hidden lg:flex lg:sticky lg:top-0 h-[100dvh] max-h-[100dvh] w-64 shrink-0 flex-col overflow-hidden border-r border-[var(--cs-divider)] bg-[var(--cs-bg-secondary)] p-4">
+        <div className="flex shrink-0 items-center gap-2.5 px-2 pb-6">
           <div className="cs-card-sm flex h-9 w-9 items-center justify-center rounded-xl text-[var(--cs-accent)]">
             <Layers className="h-4 w-4" />
           </div>
@@ -149,7 +149,7 @@ export default function SuperAdminDashboardPage() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1.5">
+        <nav className="flex-1 min-h-0 overflow-y-auto space-y-1.5">
           {navItems.map((item) => (
             <button
               key={item.id}
@@ -166,7 +166,7 @@ export default function SuperAdminDashboardPage() {
           ))}
         </nav>
 
-        <div className="border-t border-[var(--cs-divider)] pt-4 space-y-3">
+        <div className="shrink-0 border-t border-[var(--cs-divider)] pt-4 space-y-3">
           <div className="px-2">
             <div className="text-xs font-bold">{user.fullName}</div>
             <div className="text-[11px] text-[var(--cs-text-muted)]">Platform Owner</div>

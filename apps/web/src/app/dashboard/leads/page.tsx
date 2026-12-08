@@ -18,7 +18,7 @@ export default function LeadsPage() {
   const canCreate = hasPermission(role, 'lead:create');
   const canAssign = hasPermission(role, 'lead:assign');
   const canConvert = hasPermission(role, 'lead:convert');
-  const canQualify = canConvert;
+  const canQualify = hasPermission(role, 'lead:update') && role !== UserRole.MARKETING_USER;
 
   const [search, setSearch] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('');
@@ -67,7 +67,7 @@ export default function LeadsPage() {
   });
 
   const salesReps = (staffRes?.staff || []).filter(
-    (s: any) => s.isActive && (s.role === UserRole.SALES_REP || s.role === UserRole.SALES_MANAGER)
+    (s: any) => s.isActive && s.role === UserRole.SALES_REP
   );
 
   const createMutation = useMutation({
@@ -408,12 +408,18 @@ export default function LeadsPage() {
             </h3>
             <div>
               <label className="block text-xs font-semibold mb-1.5">Sales Representative *</label>
-              <select value={assignForm.ownerId} onChange={(e) => setAssignForm({ ...assignForm, ownerId: e.target.value })} className="cs-input">
-                <option value="">Select representative...</option>
-                {salesReps.map((rep: any) => (
-                  <option key={rep.userId} value={rep.userId}>{rep.fullName} ({rep.email})</option>
-                ))}
-              </select>
+              {salesReps.length === 0 ? (
+                <div className="cs-inset rounded-xl px-3.5 py-2.5 text-xs text-amber-600 dark:text-amber-400">
+                  No active Sales Representatives available.
+                </div>
+              ) : (
+                <select value={assignForm.ownerId} onChange={(e) => setAssignForm({ ...assignForm, ownerId: e.target.value })} className="cs-input">
+                  <option value="">Select representative...</option>
+                  {salesReps.map((rep: any) => (
+                    <option key={rep.userId} value={rep.userId}>{rep.fullName} ({rep.email})</option>
+                  ))}
+                </select>
+              )}
             </div>
             {!bulkAssignOpen && (
               <div>

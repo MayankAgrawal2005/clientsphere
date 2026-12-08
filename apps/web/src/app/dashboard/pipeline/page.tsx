@@ -3,30 +3,50 @@
 import React, { useState } from 'react';
 import { DndContext, DragEndEvent, useDraggable, useDroppable } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Plus, Search, Users } from 'lucide-react';
+import { Calendar, Plus, Search, UserCheck, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatINRFromPaise, formatKolkataDateTime } from '@clientsphere/shared';
+import { formatINRFromPaise, formatKolkataDateTime, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
+import { useAuth } from '@/components/Providers';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 
-function OppCard({ opp, stages, onMove }: { opp: any; stages: any[]; onMove: (opp: any, stageId: string) => void }) {
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({ id: opp.id });
+function OppCard({
+  opp,
+  stages,
+  canMutateStage,
+  canAssignOpp,
+  onMove,
+  onAssign,
+}: {
+  opp: any;
+  stages: any[];
+  canMutateStage: boolean;
+  canAssignOpp: boolean;
+  onMove: (opp: any, stageId: string) => void;
+  onAssign: (opp: any) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform } = useDraggable({
+    id: opp.id,
+    disabled: !canMutateStage,
+  });
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
 
   return (
     <div
       ref={setNodeRef}
       style={style}
-      {...listeners}
-      {...attributes}
-      className="cs-card-sm rounded-2xl p-4 cursor-grab active:cursor-grabbing hover:border-[var(--cs-accent)]/40"
+      {...(canMutateStage ? listeners : {})}
+      {...(canMutateStage ? attributes : {})}
+      className={`cs-card-sm rounded-2xl p-4 ${canMutateStage ? 'cursor-grab active:cursor-grabbing hover:border-[var(--cs-accent)]/40' : ''}`}
     >
       <div className="font-bold text-sm">{opp.title}</div>
       <div className="text-xs text-[var(--cs-text-muted)] mt-0.5">{opp.company?.name || '—'}</div>
       <div className="mt-3 flex items-center justify-between">
         <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
-          {formatINRFromPaise(opp.expectedValuePaise)}
+          {opp.expectedValuePaise !== null && opp.expectedValuePaise !== undefined
+            ? formatINRFromPaise(opp.expectedValuePaise)
+            : 'Budget Unknown'}
         </span>
         <span className="cs-inset rounded-full px-2 py-0.5 text-[11px] font-semibold">{opp.probability}%</span>
       </div>
@@ -43,31 +63,65 @@ function OppCard({ opp, stages, onMove }: { opp: any; stages: any[]; onMove: (op
           <Calendar className="h-3 w-3" /> {formatKolkataDateTime(opp.expectedCloseDate, { dateStyle: 'medium', timeStyle: undefined })}
         </div>
       )}
-      <select
-        value={opp.stageId}
-        onPointerDown={(e) => e.stopPropagation()}
-        onChange={(e) => onMove(opp, e.target.value)}
-        aria-label={`Change stage for ${opp.title}`}
-        className="cs-input mt-3 py-1.5 text-xs"
-      >
-        {stages.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+
+      {canMutateStage ? (
+        <select
+          value={opp.stageId}
+          onPointerDown={(e) => e.stopPropagation()}
+          onChange={(e) => onMove(opp, e.target.value)}
+          aria-label={`Change stage for ${opp.title}`}
+          className="cs-input mt-3 py-1.5 text-xs"
+        >
+          {stages.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <div className="mt-3 cs-inset rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-center text-[var(--cs-text-muted)]">
+          Stage: {opp.stage?.name}
+        </div>
+      )}
+
+      {canAssignOpp && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => onAssign(opp)}
+          className="cs-btn-secondary mt-2 w-full py-1.5 text-xs"
+        >
+          <UserCheck className="h-3.5 w-3.5" /> {opp.ownerId ? 'Reassign Owner' : 'Assign Owner'}
+        </button>
+      )}
     </div>
   );
 }
 
-function StageColumn({ stage, opps, stages, onMove }: { stage: any; opps: any[]; stages: any[]; onMove: (opp: any, stageId: string) => void }) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage.id });
-  const totalPaise = opps.reduce((s, o) => s + (o.expectedValuePaise || 0), 0);
+function StageColumn({
+  stage,
+  opps,
+  stages,
+  canMutateStage,
+  canAssignOpp,
+  onMove,
+  onAssign,
+}: {
+  stage: any;
+  opps: any[];
+  stages: any[];
+  canMutateStage: boolean;
+  canAssignOpp: boolean;
+  onMove: (opp: any, stageId: string) => void;
+  onAssign: (opp: any) => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: stage.id, disabled: !canMutateStage });
+  const totalPaise = opps.reduce((s, o) => s + (o.expectedValuePaise ?? 0), 0);
 
   return (
     <div
       ref={setNodeRef}
-      className={`cs-card flex min-w-[270px] w-[270px] shrink-0 flex-col rounded-2xl p-4 transition-all ${
+      className={`cs-card flex min-w-[275px] w-[275px] shrink-0 flex-col rounded-2xl p-4 transition-all ${
         isOver ? 'ring-2 ring-[var(--cs-accent)]' : ''
       }`}
     >
@@ -87,7 +141,17 @@ function StageColumn({ stage, opps, stages, onMove }: { stage: any; opps: any[];
             No opportunities in {stage.name}
           </div>
         ) : (
-          opps.map((o) => <OppCard key={o.id} opp={o} stages={stages} onMove={onMove} />)
+          opps.map((o) => (
+            <OppCard
+              key={o.id}
+              opp={o}
+              stages={stages}
+              canMutateStage={canMutateStage}
+              canAssignOpp={canAssignOpp}
+              onMove={onMove}
+              onAssign={onAssign}
+            />
+          ))
         )}
       </div>
     </div>
@@ -95,12 +159,20 @@ function StageColumn({ stage, opps, stages, onMove }: { stage: any; opps: any[];
 }
 
 export default function PipelinePage() {
+  const { user } = useAuth();
   const qc = useQueryClient();
+  const role = user?.role as UserRole;
+  const canMutateStage = hasPermission(role, 'opportunity:write');
+  const canAssignOpp = hasPermission(role, 'opportunity:assign');
+
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<any>(null);
+  const [assignOwnerId, setAssignOwnerId] = useState('');
+  const [assignReason, setAssignReason] = useState('');
   const [closingModal, setClosingModal] = useState<{ opp: any; stage: any } | null>(null);
   const [reason, setReason] = useState('');
-  const [form, setForm] = useState({ title: '', companyId: '', expectedValueINR: '100000' });
+  const [form, setForm] = useState({ title: '', companyId: '', expectedValueINR: '' });
 
   const {
     data: pipelinesRes,
@@ -108,7 +180,7 @@ export default function PipelinePage() {
     isError: errPipelines,
     refetch: refetchPipelines,
   } = useQuery({
-    queryKey: ['pipelines'],
+    queryKey: ['pipelines', user?.organizationId],
     queryFn: () => apiFetch('/opportunities/pipelines'),
   });
 
@@ -118,15 +190,25 @@ export default function PipelinePage() {
     isError: errOpps,
     refetch: refetchOpps,
   } = useQuery({
-    queryKey: ['opportunities'],
+    queryKey: ['opportunities', user?.organizationId, user?.id],
     queryFn: () => apiFetch('/opportunities'),
   });
 
   const { data: companiesRes } = useQuery({
-    queryKey: ['companies'],
+    queryKey: ['companies', user?.organizationId],
     queryFn: () => apiFetch('/companies'),
-    enabled: showCreate,
+    enabled: showCreate && canMutateStage,
   });
+
+  const { data: staffRes } = useQuery({
+    queryKey: ['staff', user?.organizationId],
+    queryFn: () => apiFetch('/staff'),
+    enabled: canAssignOpp,
+  });
+
+  const salesReps = (staffRes?.staff || []).filter(
+    (s: any) => s.isActive && s.role === UserRole.SALES_REP
+  );
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -135,17 +217,34 @@ export default function PipelinePage() {
         body: JSON.stringify({
           title: form.title,
           companyId: form.companyId,
-          expectedValuePaise: Math.round(Number(form.expectedValueINR || 0) * 100),
+          expectedValuePaise: form.expectedValueINR.trim() ? Math.round(Number(form.expectedValueINR) * 100) : null,
         }),
       }),
     onSuccess: () => {
       toast.success('Opportunity created');
       setShowCreate(false);
-      setForm({ title: '', companyId: '', expectedValueINR: '100000' });
+      setForm({ title: '', companyId: '', expectedValueINR: '' });
       qc.invalidateQueries({ queryKey: ['opportunities'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (err: any) => toast.error(err.message || 'Unable to create opportunity'),
+  });
+
+  const assignMut = useMutation({
+    mutationFn: () =>
+      apiFetch(`/opportunities/${assignTarget.id}/assign`, {
+        method: 'POST',
+        body: JSON.stringify({ ownerId: assignOwnerId, reason: assignReason || undefined }),
+      }),
+    onSuccess: (res) => {
+      toast.success(`Opportunity assigned to ${res.data?.owner?.fullName || 'representative'}.`);
+      setAssignTarget(null);
+      setAssignOwnerId('');
+      setAssignReason('');
+      qc.invalidateQueries({ queryKey: ['opportunities'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
+    },
+    onError: (err: any) => toast.error(err.message || 'Unable to assign opportunity'),
   });
 
   const stageMutation = useMutation({
@@ -156,8 +255,8 @@ export default function PipelinePage() {
       }),
     onMutate: async (vars: any) => {
       await qc.cancelQueries({ queryKey: ['opportunities'] });
-      const prev = qc.getQueryData(['opportunities']);
-      qc.setQueryData(['opportunities'], (old: any) => {
+      const prev = qc.getQueryData(['opportunities', user?.organizationId, user?.id]);
+      qc.setQueryData(['opportunities', user?.organizationId, user?.id], (old: any) => {
         if (!old?.data) return old;
         return {
           ...old,
@@ -174,7 +273,7 @@ export default function PipelinePage() {
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (err: any, _vars, ctx: any) => {
-      if (ctx?.prev) qc.setQueryData(['opportunities'], ctx.prev);
+      if (ctx?.prev) qc.setQueryData(['opportunities', user?.organizationId, user?.id], ctx.prev);
       toast.error(err.message || 'Unable to update stage');
     },
   });
@@ -190,7 +289,7 @@ export default function PipelinePage() {
     : allOpps;
 
   function handleMove(opp: any, targetStageId: string) {
-    if (opp.stageId === targetStageId) return;
+    if (!canMutateStage || opp.stageId === targetStageId) return;
     const targetStage = stages.find((s: any) => s.id === targetStageId);
     if (targetStage?.isWon || targetStage?.isLost) {
       setClosingModal({ opp, stage: targetStage });
@@ -200,6 +299,7 @@ export default function PipelinePage() {
   }
 
   function onDragEnd(event: DragEndEvent) {
+    if (!canMutateStage) return;
     const { active, over } = event;
     if (!over) return;
     const opp = allOpps.find((o: any) => o.id === active.id);
@@ -211,11 +311,17 @@ export default function PipelinePage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Sales Pipeline</h1>
-          <p className="text-sm text-[var(--cs-text-muted)]">Track and manage your sales opportunities across stages.</p>
+          <p className="text-sm text-[var(--cs-text-muted)]">
+            {canMutateStage
+              ? 'Track and manage your sales opportunities across stages.'
+              : 'Monitor team opportunities and assign ownership to Sales Representatives.'}
+          </p>
         </div>
-        <PearlButton onClick={() => setShowCreate(true)} variant="violet">
-          <Plus className="h-4 w-4" /> Create Opportunity
-        </PearlButton>
+        {canMutateStage && (
+          <PearlButton onClick={() => setShowCreate(true)} variant="violet">
+            <Plus className="h-4 w-4" /> Create Opportunity
+          </PearlButton>
+        )}
       </div>
 
       <div className="relative max-w-sm">
@@ -253,15 +359,65 @@ export default function PipelinePage() {
                 key={stage.id}
                 stage={stage}
                 stages={stages}
+                canMutateStage={canMutateStage}
+                canAssignOpp={canAssignOpp}
                 opps={filteredOpps.filter((o: any) => o.stageId === stage.id)}
                 onMove={handleMove}
+                onAssign={(o) => {
+                  setAssignTarget(o);
+                  setAssignOwnerId(o.ownerId && salesReps.some((r: any) => r.userId === o.ownerId) ? o.ownerId : '');
+                  setAssignReason('');
+                }}
               />
             ))}
           </div>
         </DndContext>
       )}
 
-      {showCreate && (
+      {assignTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="cs-card w-full max-w-md rounded-3xl p-6 space-y-4">
+            <h3 className="text-lg font-bold">Assign Opportunity</h3>
+            <div className="cs-inset rounded-2xl p-3 text-xs space-y-1">
+              <div className="font-bold">{assignTarget.title}</div>
+              <div className="text-[var(--cs-text-muted)]">Company: {assignTarget.company?.name}</div>
+              <div className="text-[var(--cs-text-muted)]">Current Owner: {assignTarget.owner?.fullName || 'Unassigned'}</div>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">Sales Representative *</label>
+              {salesReps.length === 0 ? (
+                <div className="cs-inset rounded-xl px-3.5 py-2.5 text-xs text-amber-600 dark:text-amber-400">
+                  No active Sales Representatives available.
+                </div>
+              ) : (
+                <select value={assignOwnerId} onChange={(e) => setAssignOwnerId(e.target.value)} className="cs-input">
+                  <option value="">Select representative...</option>
+                  {salesReps.map((rep: any) => (
+                    <option key={rep.userId} value={rep.userId}>{rep.fullName} ({rep.email})</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold mb-1.5">Assignment Note (Optional)</label>
+              <input value={assignReason} onChange={(e) => setAssignReason(e.target.value)} placeholder="Handover note..." className="cs-input" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setAssignTarget(null)} className="cs-btn-secondary">Cancel</button>
+              <PearlButton
+                disabled={!assignOwnerId}
+                loading={assignMut.isPending}
+                onClick={() => assignMut.mutate()}
+                variant="violet"
+              >
+                Confirm Assignment
+              </PearlButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCreate && canMutateStage && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <div className="cs-card w-full max-w-md rounded-3xl p-6 space-y-4">
             <h3 className="text-lg font-bold">Create Opportunity</h3>
@@ -279,8 +435,8 @@ export default function PipelinePage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">Expected Value (INR)</label>
-              <input type="number" value={form.expectedValueINR} onChange={(e) => setForm({ ...form, expectedValueINR: e.target.value })} className="cs-input" />
+              <label className="block text-xs font-semibold mb-1.5">Expected Value in INR (leave blank if unknown)</label>
+              <input type="number" value={form.expectedValueINR} onChange={(e) => setForm({ ...form, expectedValueINR: e.target.value })} placeholder="Budget Unknown" className="cs-input" />
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={() => setShowCreate(false)} className="cs-btn-secondary">Cancel</button>
