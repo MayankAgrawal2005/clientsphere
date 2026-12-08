@@ -537,7 +537,7 @@ leadsRouter.post('/:id/convert', requirePermission('lead:convert'), async (req, 
       });
 
       return conv;
-    });
+    }, { timeout: 20000, maxWait: 10000 });
 
     await recordAuditLog({
       organizationId: req.auth!.orgId,

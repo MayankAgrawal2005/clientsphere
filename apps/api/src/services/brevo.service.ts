@@ -81,6 +81,7 @@ export async function sendTransactionalEmail(input: SendEmailInput) {
       },
       body: JSON.stringify({
         sender: { name: env.EMAIL_FROM_NAME, email: env.EMAIL_FROM },
+        ...(process.env.EMAIL_REPLY_TO ? { replyTo: { email: process.env.EMAIL_REPLY_TO } } : {}),
         to: [{ email: effectiveRecipient }],
         subject: input.subject,
         htmlContent: input.htmlContent,

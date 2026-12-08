@@ -6,6 +6,14 @@ import { prisma } from '../lib/prisma';
 import { metrics } from '../lib/metrics';
 import { buildBrandedEmailHtml, sendTransactionalEmail } from './brevo.service';
 
+function canonicalJson(val: unknown): string {
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(',')}]`;
+  const obj = val as Record<string, unknown>;
+  const keys = Object.keys(obj).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
+}
+
 export function deterministicEmbedding(text: string, dim = 384): number[] {
   const vec: number[] = [];
   let hash = crypto.createHash('sha256').update(text).digest();
@@ -274,7 +282,7 @@ export async function startFollowupAgentRun(params: {
 
   const proposalHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify(proposal))
+    .update(canonicalJson(proposal))
     .digest('hex');
 
   const updatedRun = await prisma.$transaction(async (tx) => {
@@ -330,10 +338,10 @@ export async function decideAgentApproval(params: {
     throw new Error('ALREADY_DECIDED');
   }
 
-  // Verify proposal hash integrity before executing
+  // Verify proposal hash integrity before executing (canonical key order for Postgres jsonb)
   const currentHash = crypto
     .createHash('sha256')
-    .update(JSON.stringify(approval.proposalJson))
+    .update(canonicalJson(approval.proposalJson))
     .digest('hex');
   if (currentHash !== approval.proposalHash) {
     throw new Error('PROPOSAL_TAMPERED');

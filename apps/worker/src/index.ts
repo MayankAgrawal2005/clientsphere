@@ -15,7 +15,26 @@ for (const p of [path.resolve(__dirname, '../../api/.env'), path.resolve(process
 export const REDIS_KEY_PREFIX = process.env.REDIS_KEY_PREFIX || 'clientsphere:';
 export const BULLMQ_QUEUE_NAME = `${REDIS_KEY_PREFIX}automation_jobs`;
 
-const prisma = new PrismaClient();
+function buildWorkerDbUrl(rawUrl: string | undefined): string | undefined {
+  if (!rawUrl) return rawUrl;
+  try {
+    const u = new URL(rawUrl);
+    if (!u.searchParams.has('connection_limit')) u.searchParams.set('connection_limit', '3');
+    if (!u.searchParams.has('sslmode')) {
+      const cert = [process.env.SUPABASE_CA_CERT_PATH || '', path.resolve(process.cwd(), 'apps/api/certs/prod-ca-2021.crt')].find((p) => p && fs.existsSync(p));
+      if (cert) {
+        u.searchParams.set('sslmode', 'verify-full');
+        u.searchParams.set('sslrootcert', cert);
+      }
+    }
+    return u.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
+const workerDbUrl = buildWorkerDbUrl(process.env.DATABASE_URL);
+const prisma = new PrismaClient(workerDbUrl ? { datasources: { db: { url: workerDbUrl } } } : undefined);
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });
 const WORKER_ID = `worker-${crypto.randomBytes(4).toString('hex')}`;
 

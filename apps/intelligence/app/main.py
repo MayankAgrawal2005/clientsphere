@@ -2,13 +2,19 @@ import csv
 import io
 import os
 import re
+from pathlib import Path
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any, Dict, List, Optional
 
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 from rapidfuzz import fuzz
+
+_api_env = Path(__file__).resolve().parents[2] / "api" / ".env"
+if _api_env.exists():
+    load_dotenv(_api_env, override=False)
 
 app = FastAPI(title="ClientSphere Sales Intelligence", version="1.0.0")
 

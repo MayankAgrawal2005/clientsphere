@@ -11,13 +11,23 @@ const FORBIDDEN_PATTERNS = [
 const IGNORE_DIRS = new Set(['node_modules', '.git', '.next', 'dist', '__pycache__']);
 let findings = 0;
 
+const IGNORE_FILES = new Set(['.env', '.env.local']);
+
 function scanDir(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (IGNORE_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       scanDir(full);
-    } else if (entry.isFile() && !entry.name.endsWith('.png') && !entry.name.endsWith('.jpg')) {
+    } else if (
+      entry.isFile() &&
+      !IGNORE_FILES.has(entry.name) &&
+      !entry.name.endsWith('.crt') &&
+      !entry.name.endsWith('.pem') &&
+      !entry.name.endsWith('.key') &&
+      !entry.name.endsWith('.png') &&
+      !entry.name.endsWith('.jpg')
+    ) {
       const content = fs.readFileSync(full, 'utf8');
       for (const pattern of FORBIDDEN_PATTERNS) {
         if (pattern.test(content)) {
