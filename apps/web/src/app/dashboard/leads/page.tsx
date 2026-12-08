@@ -38,6 +38,7 @@ export default function LeadsPage() {
       setShowCreate(false);
       setForm({ fullName: '', email: '', phone: '', companyName: '', jobTitle: '', estimatedBudgetINR: '' });
       qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -66,6 +67,10 @@ export default function LeadsPage() {
     onSuccess: () => {
       toast.success('Lead converted to Company, Contact & Opportunity!');
       qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['opportunities'] });
+      qc.invalidateQueries({ queryKey: ['contacts'] });
+      qc.invalidateQueries({ queryKey: ['companies'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (err: any) => toast.error(err.message),
   });

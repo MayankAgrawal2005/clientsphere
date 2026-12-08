@@ -28,6 +28,7 @@ export default function SupportPage() {
       setSubject('');
       setDescription('');
       qc.invalidateQueries({ queryKey: ['tickets'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -41,6 +42,7 @@ export default function SupportPage() {
     onSuccess: () => {
       toast.success('Ticket marked resolved');
       qc.invalidateQueries({ queryKey: ['tickets'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
   });
 

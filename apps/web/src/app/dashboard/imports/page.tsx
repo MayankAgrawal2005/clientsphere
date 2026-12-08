@@ -33,6 +33,8 @@ export default function ImportsPage() {
       toast.success(`Imported ${res.data.importedCount} leads (Skipped ${res.data.skippedCount})`);
       setPreviewJob(null);
       qc.invalidateQueries({ queryKey: ['imports'] });
+      qc.invalidateQueries({ queryKey: ['leads'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (e: any) => toast.error(e.message),
   });

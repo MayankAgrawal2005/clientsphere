@@ -31,6 +31,7 @@ export default function QuotationsPage() {
       toast.success('Quotation created');
       setShowCreate(false);
       qc.invalidateQueries({ queryKey: ['quotations'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -40,6 +41,7 @@ export default function QuotationsPage() {
     onSuccess: () => {
       toast.success('Razorpay TEST MODE payment link generated');
       qc.invalidateQueries({ queryKey: ['quotations'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
     onError: (e: any) => toast.error(e.message),
   });

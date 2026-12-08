@@ -104,13 +104,29 @@ export default function PipelinePage() {
         method: 'PATCH',
         body: JSON.stringify({ stageId, version, winLossReason }),
       }),
+    onMutate: async (vars: any) => {
+      await qc.cancelQueries({ queryKey: ['opportunities'] });
+      const prev = qc.getQueryData(['opportunities']);
+      qc.setQueryData(['opportunities'], (old: any) => {
+        if (!old?.data) return old;
+        return {
+          ...old,
+          data: old.data.map((o: any) => (o.id === vars.id ? { ...o, stageId: vars.stageId } : o)),
+        };
+      });
+      return { prev };
+    },
     onSuccess: () => {
       toast.success('Pipeline stage updated');
       setClosingModal(null);
       setReason('');
       qc.invalidateQueries({ queryKey: ['opportunities'] });
+      qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message),
+    onError: (err: any, _vars, ctx: any) => {
+      if (ctx?.prev) qc.setQueryData(['opportunities'], ctx.prev);
+      toast.error(err.message);
+    },
   });
 
   const stages = pipelinesRes?.data?.[0]?.stages || [];
