@@ -87,6 +87,14 @@ authRouter.post('/login', loginLimiter, async (req, res, next) => {
     }
 
     const email = parsed.data.email.trim().toLowerCase();
+    if (
+      env.NODE_ENV === 'production' &&
+      process.env.ALLOW_DEMO_ACCOUNTS_IN_PROD !== 'true' &&
+      email.endsWith('.clientsphere.test')
+    ) {
+      throw new AppError(403, 'DEMO_DISABLED', 'Public demo accounts are disabled in production.');
+    }
+
     const user = await prisma.user.findUnique({
       where: { email },
       include: {
@@ -412,6 +420,14 @@ authRouter.post('/resend-verification', registerLimiter, async (req, res, next) 
     if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Valid email required.');
 
     const email = parsed.data.email.trim().toLowerCase();
+    if (
+      env.NODE_ENV === 'production' &&
+      process.env.ALLOW_DEMO_ACCOUNTS_IN_PROD !== 'true' &&
+      email.endsWith('.clientsphere.test')
+    ) {
+      throw new AppError(403, 'DEMO_DISABLED', 'Public demo accounts are disabled in production.');
+    }
+
     const user = await prisma.user.findUnique({
       where: { email },
       include: { memberships: { include: { organization: true }, take: 1 } },

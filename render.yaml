@@ -3,14 +3,29 @@ services:
     name: clientsphere-api
     runtime: docker
     plan: free
-    dockerfilePath: ./infrastructure/docker/Dockerfile.api
+    branch: main
+    dockerfilePath: ./Dockerfile.render
     healthCheckPath: /health/live
     envVars:
       - key: NODE_ENV
         value: production
       - key: JOB_PROCESSING_MODE
         value: postgres_outbox
+      - key: ENABLE_EMBEDDED_WORKER
+        value: "true"
+      - key: PYTHON_SERVICE_URL
+        value: http://127.0.0.1:8000
+      - key: SUPABASE_CA_CERT_PATH
+        value: apps/api/certs/prod-ca-2021.crt
       - key: AI_PROVIDER
-        value: mock
+        value: openai_compatible
+      - key: AI_ALLOW_PAID_PROVIDER
+        value: "false"
       - key: PAYMENTS_ENABLED
+        value: "true"
+      - key: RAZORPAY_MODE
+        value: test
+      - key: EMAIL_PROVIDER
+        value: brevo
+      - key: ALLOW_DEMO_ACCOUNTS_IN_PROD
         value: "false"
