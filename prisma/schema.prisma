@@ -124,20 +124,29 @@ enum JobStatus {
   DEAD_LETTER
 }
 
+enum OrganizationStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
 // ============================================================================
 // ORGANIZATION & AUTHENTICATION
 // ============================================================================
 
 model Organization {
-  id           String   @id @default(uuid()) @db.Uuid
-  name         String
-  slug         String   @unique
-  timezone     String   @default("Asia/Kolkata")
-  currency     String   @default("INR")
-  aiEnabled    Boolean  @default(true)
-  settingsJson Json     @default("{}")
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id               String             @id @default(uuid()) @db.Uuid
+  name             String
+  slug             String             @unique
+  status           OrganizationStatus @default(ACTIVE)
+  suspensionReason String?
+  suspendedAt      DateTime?
+  timezone         String             @default("Asia/Kolkata")
+  currency         String             @default("INR")
+  aiEnabled        Boolean            @default(true)
+  settingsJson     Json               @default("{}")
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
 
   memberships          OrganizationMembership[]
   teams                Team[]
@@ -187,13 +196,16 @@ model Organization {
 }
 
 model User {
-  id           String   @id @default(uuid()) @db.Uuid
-  email        String   @unique
-  passwordHash String
-  fullName     String
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  passwordHash    String
+  fullName        String
+  phone           String?
+  isSuperAdmin    Boolean   @default(false)
+  isActive        Boolean   @default(true)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   memberships           OrganizationMembership[]
   sessions              UserSession[]
@@ -217,6 +229,7 @@ model User {
   aiFeedbacks           AIFeedback[]
   agentRuns             AgentRun[]
   agentApprovals        AgentApproval[]
+  emailVerifications    EmailVerificationToken[]
 }
 
 model OrganizationMembership {
@@ -268,7 +281,7 @@ model TeamMember {
 model UserSession {
   id               String    @id @default(uuid()) @db.Uuid
   userId           String    @db.Uuid
-  organizationId   String    @db.Uuid
+  organizationId   String?   @db.Uuid
   refreshTokenHash String    @unique
   userAgent        String?
   ipAddress        String?
@@ -277,11 +290,47 @@ model UserSession {
   replacedById     String?   @db.Uuid
   createdAt        DateTime  @default(now())
 
-  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([userId, revokedAt])
   @@index([organizationId])
+}
+
+model EmailVerificationToken {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @db.Uuid
+  organizationId String    @db.Uuid
+  tokenHash      String    @unique
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([organizationId])
+}
+
+model PlatformSetting {
+  key         String   @id
+  valueJson   Json
+  updatedById String?  @db.Uuid
+  updatedAt   DateTime @updatedAt
+}
+
+model PlatformAuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  actorId      String?  @db.Uuid
+  action       String
+  targetType   String
+  targetId     String?  @db.Uuid
+  reason       String?
+  metadataJson Json?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
 }
 
 model StaffInvitation {
@@ -289,6 +338,8 @@ model StaffInvitation {
   organizationId String    @db.Uuid
   email          String
   fullName       String
+  phone          String?
+  designation    String?
   role           UserRole
   teamId         String?   @db.Uuid
   tokenHash      String    @unique

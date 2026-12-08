@@ -5,6 +5,21 @@ import { LeadStatus, TaskPriority, TaskStatus, TicketPriority, TicketStatus } fr
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(6).max(128),
+  rememberMe: z.boolean().optional().default(true),
+});
+
+export const registerOrganizationSchema = z.object({
+  organizationName: z.string().min(2).max(120),
+  fullName: z.string().min(2).max(120),
+  email: z.string().email(),
+  phone: z.string().max(30).optional().nullable(),
+  password: z.string().min(8).max(128),
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the terms and privacy policy' }) }),
+});
+
+export const updateProfileSchema = z.object({
+  fullName: z.string().min(2).max(120),
+  phone: z.string().max(30).optional().nullable(),
 });
 
 export const inviteStaffSchema = z.object({
@@ -12,6 +27,8 @@ export const inviteStaffSchema = z.object({
   fullName: z.string().min(2).max(120),
   role: z.nativeEnum(UserRole),
   teamId: z.string().uuid().optional().nullable(),
+  phone: z.string().max(30).optional().nullable(),
+  designation: z.string().max(100).optional().nullable(),
 });
 
 export const activateInvitationSchema = z.object({

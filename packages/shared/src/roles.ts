@@ -160,9 +160,18 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  [UserRole.CRM_ADMIN]: 'CRM Admin',
+  [UserRole.CRM_ADMIN]: 'CRM Administrator',
   [UserRole.SALES_MANAGER]: 'Sales Manager',
   [UserRole.SALES_REP]: 'Sales Representative',
-  [UserRole.MARKETING_USER]: 'Marketing User',
-  [UserRole.SUPPORT_USER]: 'Support User',
+  [UserRole.MARKETING_USER]: 'Marketing Executive',
+  [UserRole.SUPPORT_USER]: 'Support Executive',
 };
+
+export function formatStatusLabel(value: string | null | undefined): string {
+  if (!value) return '—';
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}

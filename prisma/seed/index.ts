@@ -66,7 +66,40 @@ async function main() {
     },
   });
 
-  // 3. Demo Users
+  // 3. Platform Super Admin (independent of any customer organization)
+  await prisma.user.upsert({
+    where: { email: 'superadmin@clientsphere.test' },
+    update: { fullName: 'Super Admin', isSuperAdmin: true, isActive: true, emailVerifiedAt: new Date() },
+    create: {
+      id: '00000000-0000-4000-8000-000000000001',
+      email: 'superadmin@clientsphere.test',
+      fullName: 'Super Admin',
+      passwordHash,
+      isSuperAdmin: true,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
+
+  // Default Platform Settings
+  await prisma.platformSetting.upsert({
+    where: { key: 'platform_config' },
+    update: {},
+    create: {
+      key: 'platform_config',
+      valueJson: {
+        publicRegistrationEnabled: true,
+        aiDailyLimitPerOrg: 100,
+        emailDailyLimitPerOrg: 50,
+        maintenanceMode: false,
+      },
+    },
+  });
+
+  // Clean up any leftover automated E2E test fixture records
+  await prisma.lead.deleteMany({ where: { fullName: 'E2E Smoke Prospect' } });
+
+  // 4. Demo Users
   const demoUsers = [
     { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', email: 'admin@demo.clientsphere.test', fullName: 'Admin', role: UserRole.CRM_ADMIN },
     { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2', email: 'manager@demo.clientsphere.test', fullName: 'Rahul', role: UserRole.SALES_MANAGER },
