@@ -1,0 +1,61 @@
+.loaderWrapper {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+
+.ring {
+  position: relative;
+  width: 68px;
+  height: 68px;
+}
+
+.spoke {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.pill {
+  width: 7px;
+  height: 19px;
+  border-radius: 9999px;
+  background-color: var(--cs-bg-secondary);
+  box-shadow: var(--cs-shadow-inset);
+  position: relative;
+  overflow: hidden;
+}
+
+.orb {
+  position: absolute;
+  top: 2px;
+  left: 1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #8b7cf8, #5544e8);
+  opacity: 0.12;
+  animation: orbPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes orbPulse {
+  0%, 100% {
+    opacity: 0.12;
+    transform: translateY(0) scale(0.8);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb {
+    animation: none;
+    opacity: 0.65;
+  }
+}

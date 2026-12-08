@@ -6,14 +6,27 @@ import { Providers } from '@/components/Providers';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: 'ClientSphere — Enterprise CRM & Revenue Automation',
-  description: 'Multi-tenant enterprise CRM, sales pipeline, workflow automation, and grounded AI copilot.',
+  title: 'ClientSphere — Stronger Relationships. Smarter Sales.',
+  description: 'Manage leads, close opportunities, automate workflows and build lasting customer relationships in one intelligent workspace.',
 };
+
+const themeScript = `
+(function() {
+  try {
+    var t = localStorage.getItem('clientsphere-theme');
+    if (t === 'dark') document.documentElement.classList.add('dark');
+    else document.documentElement.classList.remove('dark');
+  } catch (e) {}
+})();
+`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`dark ${inter.variable}`}>
-      <body className="min-h-screen bg-obsidian font-sans text-slate-100 antialiased">
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-screen font-sans antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

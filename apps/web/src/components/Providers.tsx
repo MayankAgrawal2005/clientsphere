@@ -11,7 +11,9 @@ export interface AuthUser {
   id: string;
   email: string;
   fullName: string;
-  role: UserRole;
+  phone?: string | null;
+  role: UserRole | 'SUPER_ADMIN';
+  isSuperAdmin?: boolean;
   organizationId: string;
   organizationName: string;
 }
@@ -76,7 +78,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <AuthProviderInner>{children}</AuthProviderInner>
-        <Toaster theme="dark" position="bottom-right" richColors />
+        <Toaster position="bottom-right" richColors />
       </QueryClientProvider>
     </MotionConfig>
   );
