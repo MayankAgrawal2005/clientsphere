@@ -1,7 +1,19 @@
-import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import dotenv from 'dotenv';
 import { PrismaClient, JobStatus } from '@prisma/client';
 import pino from 'pino';
 import crypto from 'crypto';
+
+for (const p of [path.resolve(__dirname, '../../api/.env'), path.resolve(process.cwd(), 'apps/api/.env')]) {
+  if (fs.existsSync(p)) {
+    dotenv.config({ path: p });
+    break;
+  }
+}
+
+export const REDIS_KEY_PREFIX = process.env.REDIS_KEY_PREFIX || 'clientsphere:';
+export const BULLMQ_QUEUE_NAME = `${REDIS_KEY_PREFIX}automation_jobs`;
 
 const prisma = new PrismaClient();
 const logger = pino({ level: process.env.LOG_LEVEL || 'info' });

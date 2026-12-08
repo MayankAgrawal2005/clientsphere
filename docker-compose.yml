@@ -19,7 +19,9 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.intelligence
     restart: unless-stopped
     env_file:
-      - .env
+      - apps/api/.env
+    environment:
+      PORT: "8000"
     ports:
       - "8000:8000"
     healthcheck:
@@ -34,10 +36,13 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.api
     restart: unless-stopped
     env_file:
-      - .env
+      - apps/api/.env
     environment:
       PYTHON_SERVICE_URL: http://intelligence:8000
       REDIS_URL: redis://redis:6379
+      SUPABASE_CA_CERT_PATH: /app/apps/api/certs/prod-ca-2021.crt
+    volumes:
+      - ./apps/api/certs:/app/apps/api/certs:ro
     ports:
       - "4000:4000"
     depends_on:
@@ -57,9 +62,12 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.worker
     restart: unless-stopped
     env_file:
-      - .env
+      - apps/api/.env
     environment:
       REDIS_URL: redis://redis:6379
+      SUPABASE_CA_CERT_PATH: /app/apps/api/certs/prod-ca-2021.crt
+    volumes:
+      - ./apps/api/certs:/app/apps/api/certs:ro
     depends_on:
       redis:
         condition: service_healthy
@@ -70,7 +78,7 @@ services:
       dockerfile: infrastructure/docker/Dockerfile.web
     restart: unless-stopped
     env_file:
-      - .env
+      - apps/web/.env.local
     environment:
       API_INTERNAL_URL: http://api:4000
     ports:

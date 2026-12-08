@@ -17,11 +17,11 @@
     "test": "npm --workspace=@clientsphere/shared run test && npm --workspace=@clientsphere/api run test && npm --workspace=@clientsphere/web run test && pytest apps/intelligence/tests",
     "test:integration": "npm --workspace=@clientsphere/api run test:integration",
     "test:e2e": "npx playwright test",
-    "db:generate": "npx prisma generate --schema=prisma/schema.prisma",
-    "db:migrate": "npx prisma migrate deploy --schema=prisma/schema.prisma",
-    "db:migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
-    "db:seed": "npx tsx prisma/seed/index.ts",
-    "ai:eval": "npx tsx ai/evaluations/run_eval.ts",
+    "db:generate": "node scripts/with-api-env.mjs npx prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "node scripts/with-api-env.mjs npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:dev": "node scripts/with-api-env.mjs npx prisma migrate dev --schema=prisma/schema.prisma",
+    "db:seed": "node scripts/with-api-env.mjs npx tsx prisma/seed/index.ts",
+    "ai:eval": "node scripts/with-api-env.mjs npx tsx ai/evaluations/run_eval.ts",
     "secret:check": "node scripts/check-secrets.mjs"
   },
   "devDependencies": {

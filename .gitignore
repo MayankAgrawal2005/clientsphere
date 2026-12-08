@@ -6,10 +6,7 @@ node_modules/
 # Environment files (NEVER commit secrets)
 .env
 .env.local
-.env.development.local
-.env.test.local
-.env.production.local
-*.env
+.env.*
 !.env.example
 !apps/*/.env.example
 
@@ -46,7 +43,7 @@ test-results/
 *.pem
 *.key
 *.crt
-!certs/README.md
+!apps/api/certs/README.md
 
 # Local backups & dumps
 backups/

@@ -1,6 +1,11 @@
-import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import dotenv from 'dotenv';
 import { PrismaClient, UserRole, LeadStatus, TaskPriority, TaskStatus, ActivityType, QuotationStatus, TicketPriority, TicketStatus, OnboardingStatus } from '@prisma/client';
 import * as crypto from 'crypto';
+
+const apiEnv = path.resolve(__dirname, '../../apps/api/.env');
+if (fs.existsSync(apiEnv)) dotenv.config({ path: apiEnv });
 
 const prisma = new PrismaClient();
 

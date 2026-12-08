@@ -1,5 +1,19 @@
-import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
+import dotenv from 'dotenv';
 import { z } from 'zod';
+
+const candidates = [
+  path.resolve(__dirname, '../../.env'),
+  path.resolve(process.cwd(), 'apps/api/.env'),
+  path.resolve(process.cwd(), '.env'),
+];
+for (const p of candidates) {
+  if (fs.existsSync(p)) {
+    dotenv.config({ path: p });
+    break;
+  }
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -11,8 +25,12 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().optional().default(''),
   DIRECT_URL: z.string().optional().default(''),
+  SUPABASE_CA_CERT_PATH: z.string().optional().default('apps/api/certs/prod-ca-2021.crt'),
   REDIS_URL: z.string().optional().default('redis://localhost:6379'),
+  REDIS_KEY_PREFIX: z.string().default('clientsphere:'),
   JOB_PROCESSING_MODE: z.enum(['bullmq', 'postgres_outbox']).default('postgres_outbox'),
+  WORKER_CONCURRENCY: z.coerce.number().int().positive().default(2),
+  JOB_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
 
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-access-secret-change-in-production-0001'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-refresh-secret-change-in-production-0002'),

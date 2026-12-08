@@ -36,6 +36,15 @@ webhooksRouter.post('/razorpay', async (req, res, next) => {
       ? await prisma.paymentRequest.findUnique({ where: { providerRef } })
       : null;
 
+    if (!paymentReq) {
+      // Ignore Razorpay webhook events that do not belong to ClientSphere payment requests
+      return res.status(202).json({
+        ok: true,
+        ignored: true,
+        reason: 'Event does not match a ClientSphere payment request',
+      });
+    }
+
     await prisma.$transaction(async (tx) => {
       await tx.webhookEvent.create({
         data: {

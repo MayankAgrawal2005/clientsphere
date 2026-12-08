@@ -22,7 +22,7 @@ export async function createSandboxPaymentLink(params: {
   assertTestModeOnly();
 
   const expiresAt = new Date(Date.now() + 72 * 3600 * 1000);
-  const providerRef = `plink_test_${crypto.randomBytes(8).toString('hex')}`;
+  const providerRef = `cs_plink_test_${crypto.randomBytes(8).toString('hex')}`;
 
   if (env.PAYMENTS_ENABLED === 'true' && env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET) {
     const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64');
@@ -41,6 +41,8 @@ export async function createSandboxPaymentLink(params: {
           email: params.customerEmail || 'test@clientsphere.test',
         },
         notes: {
+          app: 'clientsphere',
+          providerRef,
           organizationId: params.organizationId,
           quotationId: params.quotationId,
           mode: 'TEST_MODE',

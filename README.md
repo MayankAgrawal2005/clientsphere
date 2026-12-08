@@ -30,11 +30,13 @@ flowchart LR
 5. **SUPPORT_USER**: Post-sale customer onboarding checklists, support ticket resolution, customer history.
 
 ## Environment & Database Setup (Windows PowerShell)
-1. Copy `.env.example` to `.env` and configure `DATABASE_URL` and `DIRECT_URL` (Supabase PostgreSQL with `?sslmode=require`).
-2. Generate local dev secrets:
-   ```powershell
-   node scripts/generate-secrets.mjs
-   ```
+ClientSphere uses service-specific environment files (no root `.env` is required):
+- Backend & Worker: `apps/api/.env` (template: `apps/api/.env.example`)
+- Frontend (Next.js): `apps/web/.env.local` (template: `apps/web/.env.example`)
+- Supabase CA Certificate: place `prod-ca-2021.crt` in `apps/api/certs/`
+
+1. Populate `DATABASE_URL` and `DIRECT_URL` in `apps/api/.env` using `?sslmode=verify-full&sslrootcert=apps/api/certs/prod-ca-2021.crt`.
+2. Create private Supabase Storage buckets: `crm-attachments`, `crm-imports`, `crm-quotations`.
 3. Install dependencies and generate Prisma client:
    ```powershell
    npm install
@@ -46,6 +48,10 @@ flowchart LR
    npm run db:migrate
    npm run db:seed
    ```
+
+### Cloud Deployment (Zero-Budget)
+- **Vercel Hobby (`apps/web`)**: Set Root Directory to `apps/web`, configure `NEXT_PUBLIC_APP_NAME=ClientSphere` and `API_INTERNAL_URL=<Render API URL>` in Vercel project environment variables.
+- **Render Free (`apps/api`, `apps/intelligence`)**: Configure environment variables directly in Render dashboard (Upstash Redis TLS `rediss://...`, Supabase `DATABASE_URL`, `REDIS_KEY_PREFIX=clientsphere:`). Do not upload `.env` files.
 
 ## One-Command Startup
 ```powershell
