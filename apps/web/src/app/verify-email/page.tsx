@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, XCircle } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { apiFetch } from '@/lib/api';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 import { PearlButton } from '@/components/ui/pearl-button';
@@ -36,9 +36,9 @@ function VerifyContent() {
     e.preventDefault();
     try {
       const res = await apiFetch('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email: resendEmail }) });
-      toast.success(res.message);
+      notify.success(res.message);
     } catch (err: any) {
-      toast.error(err.message);
+      notify.error(err.message);
     }
   }
 

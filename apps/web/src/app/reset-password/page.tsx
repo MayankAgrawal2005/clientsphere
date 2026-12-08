@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
@@ -19,10 +19,10 @@ function ResetForm() {
     setLoading(true);
     try {
       await apiFetch('/auth/reset-password', { method: 'POST', body: JSON.stringify({ token, newPassword }) });
-      toast.success('Password updated! Please sign in.');
+      notify.success('Password updated! Please sign in.');
       router.push('/login');
     } catch (err: any) {
-      toast.error(err.message);
+      notify.error(err.message);
     } finally {
       setLoading(false);
     }

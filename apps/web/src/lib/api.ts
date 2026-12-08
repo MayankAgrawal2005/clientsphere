@@ -33,7 +33,13 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
     credentials: 'include',
   });
 
-  if (res.status === 401 && !path.startsWith('/auth/')) {
+  const isPublicAuthRoute =
+    typeof window !== 'undefined' &&
+    ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email', '/activate-invite'].includes(
+      window.location.pathname
+    );
+
+  if (res.status === 401 && !path.startsWith('/auth/') && !isPublicAuthRoute) {
     const refreshRes = await fetch('/api/v1/auth/refresh', {
       method: 'POST',
       credentials: 'include',

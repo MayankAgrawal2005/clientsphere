@@ -37,28 +37,35 @@ const registerLimiter = rateLimit({
 
 function setAuthCookies(res: any, accessToken: string, refreshToken: string, csrfToken: string, rememberMe = true) {
   const isProd = env.NODE_ENV === 'production';
-  const refreshAge = rememberMe ? 7 * 24 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
+  const refreshAge = rememberMe ? 7 * 24 * 60 * 60 * 1000 : undefined;
   res.cookie('cs_access_token', accessToken, {
     httpOnly: true,
     secure: isProd,
     sameSite: 'lax',
-    maxAge: 45 * 60 * 1000,
+    ...(rememberMe ? { maxAge: 45 * 60 * 1000 } : {}),
     path: '/',
   });
   res.cookie('cs_refresh_token', refreshToken, {
     httpOnly: true,
     secure: isProd,
     sameSite: 'lax',
-    maxAge: refreshAge,
+    ...(refreshAge ? { maxAge: refreshAge } : {}),
     path: '/api/v1/auth',
   });
   res.cookie('cs_csrf_token', csrfToken, {
     httpOnly: false,
     secure: isProd,
     sameSite: 'lax',
-    maxAge: refreshAge,
+    ...(refreshAge ? { maxAge: refreshAge } : {}),
     path: '/',
   });
+}
+
+function clearAuthCookies(res: any) {
+  const isProd = env.NODE_ENV === 'production';
+  res.clearCookie('cs_access_token', { path: '/', httpOnly: true, secure: isProd, sameSite: 'lax' });
+  res.clearCookie('cs_refresh_token', { path: '/api/v1/auth', httpOnly: true, secure: isProd, sameSite: 'lax' });
+  res.clearCookie('cs_csrf_token', { path: '/', httpOnly: false, secure: isProd, sameSite: 'lax' });
 }
 
 authRouter.post('/login', loginLimiter, async (req, res, next) => {
@@ -66,6 +73,17 @@ authRouter.post('/login', loginLimiter, async (req, res, next) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Please enter a valid work email and password.');
+    }
+
+    // Revoke any previous session cookie so account switching never reuses an old session
+    const prevRefresh = req.cookies?.cs_refresh_token as string | undefined;
+    if (prevRefresh) {
+      await prisma.userSession
+        .updateMany({
+          where: { refreshTokenHash: hashToken(prevRefresh), revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => {});
     }
 
     const email = parsed.data.email.trim().toLowerCase();
@@ -533,23 +551,45 @@ authRouter.post('/refresh', async (req, res, next) => {
   }
 });
 
-authRouter.post('/logout', authenticate, async (req, res, next) => {
+authRouter.post('/logout', async (req, res, next) => {
   try {
-    await prisma.userSession.updateMany({
-      where: { id: req.auth!.sessionId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    res.clearCookie('cs_access_token', { path: '/' });
-    res.clearCookie('cs_refresh_token', { path: '/api/v1/auth' });
-    res.clearCookie('cs_csrf_token', { path: '/' });
+    const refreshToken = req.cookies?.cs_refresh_token as string | undefined;
+    if (refreshToken) {
+      await prisma.userSession
+        .updateMany({
+          where: { refreshTokenHash: hashToken(refreshToken), revokedAt: null },
+          data: { revokedAt: new Date() },
+        })
+        .catch(() => {});
+    }
+    const accessToken = req.cookies?.cs_access_token as string | undefined;
+    if (accessToken) {
+      try {
+        const { verifyAccessToken } = await import('../lib/jwt');
+        const payload = verifyAccessToken(accessToken);
+        if (payload?.sessionId) {
+          await prisma.userSession
+            .updateMany({
+              where: { id: payload.sessionId, revokedAt: null },
+              data: { revokedAt: new Date() },
+            })
+            .catch(() => {});
+        }
+      } catch {
+        // Best-effort revocation even when access token is expired
+      }
+    }
+    clearAuthCookies(res);
     res.json({ ok: true });
   } catch (err) {
+    clearAuthCookies(res);
     next(err);
   }
 });
 
 authRouter.get('/me', authenticate, async (req, res, next) => {
   try {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     if (req.auth!.isSuperAdmin) {
       return res.json({
         user: {

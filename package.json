@@ -25,6 +25,7 @@
     "secret:check": "node scripts/check-secrets.mjs"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@prisma/client": "^6.1.0",
     "bcryptjs": "^2.4.3",
     "concurrently": "^9.1.0",

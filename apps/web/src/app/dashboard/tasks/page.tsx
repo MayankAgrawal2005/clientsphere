@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Clock, PhoneCall, Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { ActivityType, formatKolkataDateTime, formatStatusLabel, TaskPriority, TaskStatus } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -40,20 +40,20 @@ export default function TasksAndActivitiesPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Follow-up task scheduled');
+      notify.success('Follow-up task scheduled');
       setShowTaskModal(false);
       setTaskForm({ title: '', dueAt: '', priority: TaskPriority.MEDIUM, description: '' });
       qc.invalidateQueries({ queryKey: ['tasks'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const completeTaskMut = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: TaskStatus.COMPLETED }) }),
     onSuccess: () => {
-      toast.success('Task completed');
+      notify.success('Task completed');
       qc.invalidateQueries({ queryKey: ['tasks'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
@@ -66,13 +66,13 @@ export default function TasksAndActivitiesPage() {
         body: JSON.stringify(actForm),
       }),
     onSuccess: () => {
-      toast.success('Interaction logged');
+      notify.success('Interaction logged');
       setShowActivityModal(false);
       setActForm({ type: ActivityType.CALL, subject: '', description: '', outcome: 'CONNECTED' });
       qc.invalidateQueries({ queryKey: ['activities'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const tasks = tasksRes?.data || [];

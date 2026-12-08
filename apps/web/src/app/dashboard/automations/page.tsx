@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2, Workflow } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { AutomationTrigger, formatKolkataDateTime, formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
@@ -43,18 +43,18 @@ export default function AutomationsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Automation rule created');
+      notify.success('Automation rule created');
       setName('');
       setActionTitle('');
       qc.invalidateQueries({ queryKey: ['automations'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const toggleMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/automations/${id}/toggle`, { method: 'PATCH' }),
     onSuccess: () => {
-      toast.success('Rule updated');
+      notify.success('Rule updated');
       qc.invalidateQueries({ queryKey: ['automations'] });
     },
   });
@@ -62,7 +62,7 @@ export default function AutomationsPage() {
   const deleteMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/automations/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
-      toast.success('Rule deleted');
+      notify.success('Rule deleted');
       qc.invalidateQueries({ queryKey: ['automations'] });
     },
   });

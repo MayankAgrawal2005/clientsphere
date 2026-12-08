@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Building2, CheckCircle2, Eye, EyeOff, Layers, Lock, Mail, Phone, User } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
@@ -30,20 +30,18 @@ export default function RegisterPage() {
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [registered, setRegistered] = useState<{ orgName: string; email: string; verificationToken?: string } | null>(null);
-  const [errorMsg, setErrorMsg] = useState('');
 
   const strength = passwordStrength(password);
   const strengthLabel = ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][strength];
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setErrorMsg('');
     if (password !== confirmPassword) {
-      setErrorMsg('Passwords do not match.');
+      notify.error('Passwords do not match.');
       return;
     }
     if (!acceptTerms) {
-      setErrorMsg('Please accept the terms and privacy policy.');
+      notify.error('Please accept the terms and privacy policy.');
       return;
     }
     setLoading(true);
@@ -57,10 +55,9 @@ export default function RegisterPage() {
         email,
         verificationToken: res.verificationToken,
       });
-      toast.success('Organization registered! Please verify your email.');
+      notify.success('Organization registered! Please verify your email.');
     } catch (err: any) {
-      setErrorMsg(err.message || 'Unable to register organization.');
-      toast.error(err.message || 'Registration failed');
+      notify.error(err.message || 'Unable to register organization.');
     } finally {
       setLoading(false);
     }
@@ -112,11 +109,6 @@ export default function RegisterPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {errorMsg && (
-              <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-600 dark:text-rose-400">
-                {errorMsg}
-              </div>
-            )}
 
             <div>
               <label htmlFor="reg-org" className="block text-xs font-semibold mb-1.5">Organization Name *</label>

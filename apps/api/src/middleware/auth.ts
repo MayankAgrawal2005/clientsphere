@@ -89,6 +89,10 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
       throw new AppError(403, 'ORG_SUSPENDED', 'Your organization is currently suspended. Please contact platform support.');
     }
 
+    if (!Object.values(UserRole).includes(membership.role as UserRole)) {
+      throw new AppError(403, 'INVALID_ROLE', 'Account role is invalid or unrecognized.');
+    }
+
     req.auth = {
       userId: membership.user.id,
       email: membership.user.email,

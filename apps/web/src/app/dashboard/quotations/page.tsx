@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, CreditCard, ExternalLink, FileText, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatINRFromPaise, formatKolkataDateTime, formatStatusLabel, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -80,12 +80,12 @@ export default function QuotationsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Quotation created successfully.');
+      notify.success('Quotation created successfully.');
       setShowCreate(false);
       qc.invalidateQueries({ queryKey: ['quotations'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const sendMut = useMutation({
@@ -96,20 +96,20 @@ export default function QuotationsPage() {
       }),
     onSuccess: (res) => {
       setGeneratedQuoteUrl(res.customerUrl);
-      toast.success('Quotation link ready & queued for customer.');
+      notify.success('Quotation link ready & queued for customer.');
       qc.invalidateQueries({ queryKey: ['quotations'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const reconcileMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/quotations/${id}/reconcile`, { method: 'POST' }),
     onSuccess: () => {
-      toast.success('Payment status synced');
+      notify.success('Payment status synced');
       qc.invalidateQueries({ queryKey: ['quotations'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message || 'Unable to check payment status'),
+    onError: (e: any) => notify.error(e.message || 'Unable to check payment status'),
   });
 
   const payLinkMut = useMutation({
@@ -121,12 +121,12 @@ export default function QuotationsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Razorpay Test Mode payment link generated.');
+      notify.success('Razorpay Test Mode payment link generated.');
       setPayTarget(null);
       qc.invalidateQueries({ queryKey: ['quotations'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const previewTotals = items.reduce(
@@ -197,7 +197,7 @@ export default function QuotationsPage() {
                           <button
                             onClick={() => {
                               navigator.clipboard.writeText(latestPay.paymentLinkUrl);
-                              toast.success('Payment link copied');
+                              notify.success('Payment link copied');
                             }}
                             className="cs-btn-secondary px-2.5 py-1 text-[11px]"
                           >
@@ -379,7 +379,7 @@ export default function QuotationsPage() {
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(generatedQuoteUrl);
-                      toast.success('Link copied');
+                      notify.success('Link copied');
                     }}
                     className="cs-btn-secondary px-2.5 py-1 text-xs"
                   >

@@ -2,6 +2,15 @@
 
 import React from 'react';
 import { AlertCircle, Inbox, RefreshCw } from 'lucide-react';
+import { NeumorphicLoader } from './neumorphic-loader';
+
+export function LoadingState({ label = 'Loading records...' }: { label?: string }) {
+  return (
+    <div className="cs-card rounded-2xl p-12 flex items-center justify-center">
+      <NeumorphicLoader label={label} />
+    </div>
+  );
+}
 
 export function EmptyState({
   icon: Icon = Inbox,

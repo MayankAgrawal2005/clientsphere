@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatKolkataDateTime, formatStatusLabel, ROLE_LABELS, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 
 type AdminTab = 'staff' | 'invitations' | 'teams' | 'integrations';
 
@@ -25,7 +26,7 @@ export default function StaffAdminPage() {
     designation: '',
   });
 
-  const { data: staffRes, isLoading } = useQuery({ queryKey: ['staff'], queryFn: () => apiFetch('/staff') });
+  const { data: staffRes, isLoading, isError, refetch } = useQuery({ queryKey: ['staff'], queryFn: () => apiFetch('/staff') });
   const { data: statusRes } = useQuery({ queryKey: ['integrations-status'], queryFn: () => apiFetch('/integrations/status') });
 
   const inviteMut = useMutation({
@@ -43,41 +44,41 @@ export default function StaffAdminPage() {
       }),
     onSuccess: (res) => {
       const delivered = res.emailDeliveryStatus === 'ACCEPTED_BY_PROVIDER' || res.emailDeliveryStatus === 'DELIVERED';
-      toast.success(delivered ? 'Invitation created and email sent.' : 'Invitation created (Pending Activation).');
+      notify.success(delivered ? 'Invitation created and email sent.' : 'Invitation created (Pending Activation).');
       setShowInviteModal(false);
       setForm({ fullName: '', email: '', role: UserRole.SALES_REP, teamId: '', phone: '', designation: '' });
       qc.invalidateQueries({ queryKey: ['staff'] });
     },
-    onError: (e: any) => toast.error(e.message || 'Unable to send invitation.'),
+    onError: (e: any) => notify.error(e.message || 'Unable to send invitation.'),
   });
 
   const resendMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/staff/invitations/${id}/resend`, { method: 'POST' }),
     onSuccess: () => {
-      toast.success('Invitation email resent.');
+      notify.success('Invitation email resent.');
       qc.invalidateQueries({ queryKey: ['staff'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const toggleActiveMut = useMutation({
     mutationFn: ({ userId, isActive }: { userId: string; isActive: boolean }) =>
       apiFetch(`/staff/${userId}`, { method: 'PATCH', body: JSON.stringify({ isActive }) }),
     onSuccess: () => {
-      toast.success('Team member status updated.');
+      notify.success('Team member status updated.');
       qc.invalidateQueries({ queryKey: ['staff'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const createTeamMut = useMutation({
     mutationFn: () => apiFetch('/staff/teams', { method: 'POST', body: JSON.stringify({ name: teamName }) }),
     onSuccess: () => {
-      toast.success('Team created');
+      notify.success('Team created');
       setTeamName('');
       qc.invalidateQueries({ queryKey: ['staff'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const staff = staffRes?.staff || [];
@@ -116,9 +117,14 @@ export default function StaffAdminPage() {
 
       {isLoading ? (
         <div className="cs-card rounded-2xl py-16 flex justify-center"><NeumorphicLoader label="Loading team..." /></div>
+      ) : isError ? (
+        <ErrorState message="Unable to load team members and invitations." onRetry={refetch} />
       ) : (
         <>
           {tab === 'staff' && (
+            staff.length === 0 ? (
+              <EmptyState icon={Users} title="No team members found" description="Invite colleagues to collaborate in your organization." />
+            ) : (
             <div className="cs-card rounded-2xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -162,12 +168,13 @@ export default function StaffAdminPage() {
                 </table>
               </div>
             </div>
+            )
           )}
 
           {tab === 'invitations' && (
             <div className="cs-card rounded-2xl p-6 space-y-3">
               {invitations.length === 0 ? (
-                <p className="text-xs text-[var(--cs-text-muted)]">No invitations sent yet.</p>
+                <EmptyState icon={UserPlus} title="No pending invitations" description="Click Add Staff to invite a new team member." />
               ) : (
                 invitations.map((inv: any) => (
                   <div key={inv.id} className="cs-card-sm flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-xs">

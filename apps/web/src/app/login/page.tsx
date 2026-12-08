@@ -1,14 +1,13 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Eye, EyeOff, Layers, Lock, Mail } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
-import { useAuth } from '@/components/Providers';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 import { ThemeToggle } from '@/components/ThemeToggle';
@@ -21,28 +20,56 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [hydrated, setHydrated] = useState(false);
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | 'both' | null>(null);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setErrorMsg('');
+    setInvalidField(null);
+    const trimmedEmail = email.trim();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    if (!emailValid) {
+      setInvalidField('email');
+      notify.error('Please enter a valid work email address.');
+      return;
+    }
+    if (password.length < 6) {
+      setInvalidField('password');
+      notify.error('Please enter your password (at least 6 characters).');
+      return;
+    }
     setLoading(true);
     try {
-      const res = await apiFetch('/auth/login', {
+      const loginRes = await apiFetch('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password, rememberMe }),
+        body: JSON.stringify({ email: trimmedEmail, password, rememberMe }),
       });
-      qc.setQueryData(['auth', 'me'], { user: res.user, organizations: res.organizations || [] });
-      toast.success(`Welcome back, ${res.user?.fullName?.split(' ')[0] || 'there'}`);
-      if (res.user?.isSuperAdmin || res.user?.role === 'SUPER_ADMIN') {
+      await qc.cancelQueries();
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+      const me = await apiFetch('/auth/me');
+      if (
+        !me?.user ||
+        me.user.id !== loginRes?.user?.id ||
+        me.user.role !== loginRes?.user?.role ||
+        me.user.organizationId !== loginRes?.user?.organizationId
+      ) {
+        qc.setQueryData(['auth', 'me'], null);
+        throw new Error('Session verification mismatch. Please try signing in again.');
+      }
+      qc.setQueryData(['auth', 'me'], { user: me.user, organizations: me.organizations || [] });
+      notify.success(`Welcome back, ${me.user?.fullName?.split(' ')[0] || 'there'}`);
+      if (me.user?.isSuperAdmin || me.user?.role === 'SUPER_ADMIN') {
         router.replace('/super-admin/dashboard');
       } else {
         router.replace('/dashboard');
       }
     } catch (err: any) {
-      const msg = err.message || 'Incorrect email or password. Please try again.';
-      setErrorMsg(msg);
-      toast.error(msg);
+      setInvalidField('both');
+      notify.error(err.message || 'Incorrect email or password. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -80,15 +107,6 @@ export default function LoginPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-            {errorMsg && (
-              <div
-                role="alert"
-                className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs font-medium text-rose-600 dark:text-rose-400"
-              >
-                {errorMsg}
-              </div>
-            )}
-
             <div>
               <label htmlFor="login-email" className="block text-xs font-semibold mb-1.5">
                 Work Email
@@ -104,10 +122,16 @@ export default function LoginPage() {
                   type="email"
                   autoComplete="email"
                   required
+                  aria-invalid={invalidField === 'email' || invalidField === 'both'}
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (invalidField) setInvalidField(null);
+                  }}
                   placeholder="name@company.com"
-                  className="cs-input !pl-11 !pr-4"
+                  className={`cs-input !pl-11 !pr-4 ${
+                    invalidField === 'email' || invalidField === 'both' ? 'ring-1 ring-rose-500/70' : ''
+                  }`}
                 />
               </div>
             </div>
@@ -132,10 +156,16 @@ export default function LoginPage() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
+                  aria-invalid={invalidField === 'password' || invalidField === 'both'}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (invalidField) setInvalidField(null);
+                  }}
                   placeholder="Enter your password"
-                  className="cs-input !pl-11 !pr-11"
+                  className={`cs-input !pl-11 !pr-11 ${
+                    invalidField === 'password' || invalidField === 'both' ? 'ring-1 ring-rose-500/70' : ''
+                  }`}
                 />
                 <button
                   type="button"
@@ -158,7 +188,7 @@ export default function LoginPage() {
               Keep me signed in on this device
             </label>
 
-            <PearlButton type="submit" fullWidth size="md" variant="violet" loading={loading}>
+            <PearlButton type="submit" fullWidth size="md" variant="violet" loading={loading} disabled={!hydrated}>
               Sign In
             </PearlButton>
           </form>

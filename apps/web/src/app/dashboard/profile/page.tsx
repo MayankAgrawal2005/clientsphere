@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { ROLE_LABELS, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -26,19 +26,19 @@ export default function ProfilePage() {
     mutationFn: () => apiFetch('/auth/profile', { method: 'PATCH', body: JSON.stringify({ fullName, phone: phone || null }) }),
     onSuccess: async () => {
       await refetch();
-      toast.success('Profile updated');
+      notify.success('Profile updated');
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const pwMut = useMutation({
     mutationFn: () => apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ currentPassword, newPassword }) }),
     onSuccess: () => {
-      toast.success('Password updated');
+      notify.success('Password updated');
       setCurrentPassword('');
       setNewPassword('');
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   return (

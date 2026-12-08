@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, CheckCircle2, XCircle } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { ROLE_LABELS, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
@@ -43,7 +43,7 @@ function ActivateForm() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (password !== confirmPassword) {
-      toast.error('Passwords do not match.');
+      notify.error('Passwords do not match.');
       return;
     }
     setLoading(true);
@@ -52,10 +52,10 @@ function ActivateForm() {
         method: 'POST',
         body: JSON.stringify({ token, password, fullName: fullName.trim() }),
       });
-      toast.success('Account activated! Please sign in.');
+      notify.success('Account activated! Please sign in.');
       router.push('/login');
     } catch (err: any) {
-      toast.error(err.message || 'Unable to activate account.');
+      notify.error(err.message || 'Unable to activate account.');
     } finally {
       setLoading(false);
     }

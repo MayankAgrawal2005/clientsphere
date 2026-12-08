@@ -3,11 +3,12 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 
 const SAMPLE_CSV = `fullName,email,phone,companyName,jobTitle,estimatedBudgetINR,consentMarketing
 Aarav Patel,aarav.patel@techcorp.example.com,9876543299,TechCorp India,CTO,150000,true
@@ -18,28 +19,31 @@ export default function ImportsPage() {
   const [csvText, setCsvText] = useState(SAMPLE_CSV);
   const [previewJob, setPreviewJob] = useState<any>(null);
 
-  const { data: jobsRes } = useQuery({ queryKey: ['imports'], queryFn: () => apiFetch('/imports') });
+  const { data: jobsRes, isLoading: loadingJobs, isError: errorJobs, refetch: refetchJobs } = useQuery({
+    queryKey: ['imports'],
+    queryFn: () => apiFetch('/imports'),
+  });
 
   const previewMut = useMutation({
     mutationFn: () => apiFetch('/imports/preview', { method: 'POST', body: JSON.stringify({ csvText }) }),
     onSuccess: (res) => {
       setPreviewJob(res.data);
-      toast.success('CSV validated and scored');
+      notify.success('CSV validated and scored');
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const commitMut = useMutation({
     mutationFn: (id: string) =>
       apiFetch(`/imports/${id}/commit`, { method: 'POST', body: JSON.stringify({ duplicateStrategy: 'SKIP' }) }),
     onSuccess: (res) => {
-      toast.success(`Imported ${res.data.importedCount} leads (Skipped ${res.data.skippedCount})`);
+      notify.success(`Imported ${res.data.importedCount} leads (Skipped ${res.data.skippedCount})`);
       setPreviewJob(null);
       qc.invalidateQueries({ queryKey: ['imports'] });
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   return (
@@ -88,16 +92,28 @@ export default function ImportsPage() {
 
       <div className="cs-card rounded-2xl p-6">
         <h2 className="text-sm font-bold mb-3">Import History</h2>
-        <div className="space-y-2">
-          {(jobsRes?.data || []).map((j: any) => (
-            <div key={j.id} className="cs-inset flex items-center justify-between rounded-xl px-4 py-2.5 text-xs">
-              <span className="font-semibold">{j.fileName}</span>
-              <span className="text-[var(--cs-text-muted)]">
-                {formatStatusLabel(j.status)} · Imported: {j.importedCount} · Skipped: {j.skippedCount} · Failed: {j.failedCount}
-              </span>
-            </div>
-          ))}
-        </div>
+        {loadingJobs ? (
+          <LoadingState label="Loading import history..." />
+        ) : errorJobs ? (
+          <ErrorState message="Unable to load import history." onRetry={refetchJobs} />
+        ) : (jobsRes?.data || []).length === 0 ? (
+          <EmptyState
+            icon={Upload}
+            title="No import history available"
+            description="Preview and commit a CSV file above to see your import jobs here."
+          />
+        ) : (
+          <div className="space-y-2">
+            {(jobsRes?.data || []).map((j: any) => (
+              <div key={j.id} className="cs-inset flex items-center justify-between rounded-xl px-4 py-2.5 text-xs">
+                <span className="font-semibold">{j.fileName}</span>
+                <span className="text-[var(--cs-text-muted)]">
+                  {formatStatusLabel(j.status)} · Imported: {j.importedCount} · Skipped: {j.skippedCount} · Failed: {j.failedCount}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

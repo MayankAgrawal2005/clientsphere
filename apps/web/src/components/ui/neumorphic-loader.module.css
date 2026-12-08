@@ -6,12 +6,25 @@
   gap: 0.9rem;
 }
 
+.well {
+  width: 72px;
+  height: 72px;
+  border-radius: 9999px;
+  background-color: var(--cs-bg-secondary);
+  box-shadow: var(--cs-shadow-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
 .ring {
   position: relative;
-  width: 68px;
-  height: 68px;
+  width: 60px;
+  height: 60px;
   will-change: transform;
-  animation: csRingSpin 2s linear infinite;
+  transform-origin: center center;
+  animation: csRingSpin 1.15s linear infinite;
 }
 
 .spoke {
@@ -23,55 +36,31 @@
   pointer-events: none;
 }
 
-.pill {
-  width: 8px;
-  height: 20px;
-  border-radius: 9999px;
-  background-color: var(--cs-bg-secondary);
-  box-shadow: var(--cs-shadow-inset);
-  position: relative;
-  overflow: hidden;
-}
-
-.orb {
-  position: absolute;
-  top: 2px;
-  left: 0.5px;
+.dot {
+  display: block;
   width: 7px;
   height: 7px;
+  margin-top: 2px;
   border-radius: 9999px;
-  background: linear-gradient(135deg, #a78bfa, #5544e8);
-  box-shadow: 0 0 8px rgba(109, 93, 246, 0.75);
-  opacity: 0.22;
-  animation: csOrbPulse 1.2s ease-in-out infinite;
+  background: linear-gradient(135deg, #8b5cf6, #6d5df6);
+}
+
+.leadDot {
+  background: linear-gradient(135deg, #c4b5fd, #6d5df6);
+  box-shadow: 0 0 10px rgba(109, 93, 246, 0.95), 0 0 4px rgba(167, 139, 250, 0.9);
 }
 
 @keyframes csRingSpin {
-  0% {
+  from {
     transform: rotate(0deg);
   }
-  100% {
+  to {
     transform: rotate(360deg);
-  }
-}
-
-@keyframes csOrbPulse {
-  0%, 100% {
-    opacity: 0.2;
-    transform: translateY(0) scale(0.8);
-  }
-  40% {
-    opacity: 1;
-    transform: translateY(6px) scale(1.15);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ring {
     animation: none;
-  }
-  .orb {
-    animation: none;
-    opacity: 0.75;
   }
 }

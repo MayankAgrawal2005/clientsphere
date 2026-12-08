@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Plus, Search } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatINRFromPaise, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -32,7 +32,7 @@ export default function CompaniesPage() {
   const createMut = useMutation({
     mutationFn: () => apiFetch('/companies', { method: 'POST', body: JSON.stringify({ name, industry: industry || null, location: location || null, website: website || null }) }),
     onSuccess: () => {
-      toast.success('Company created');
+      notify.success('Company created');
       setShowCreate(false);
       setName('');
       setIndustry('');
@@ -41,7 +41,7 @@ export default function CompaniesPage() {
       qc.invalidateQueries({ queryKey: ['companies'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const companies = data?.data || [];

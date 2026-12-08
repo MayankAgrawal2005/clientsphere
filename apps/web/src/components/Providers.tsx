@@ -44,6 +44,8 @@ function AuthProviderInner({ children }: { children: React.ReactNode }) {
     queryKey: ['auth', 'me'],
     queryFn: () => apiFetch<{ user: AuthUser; organizations: OrgSummary[] }>('/auth/me'),
     retry: false,
+    staleTime: 5_000,
+    gcTime: 5 * 60_000,
   });
 
   return (
@@ -78,7 +80,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <AuthProviderInner>{children}</AuthProviderInner>
-        <Toaster position="top-right" toastOptions={{ duration: 2000 }} richColors />
+        <Toaster
+          position="top-right"
+          duration={2000}
+          visibleToasts={3}
+          richColors
+          toastOptions={{
+            duration: 2000,
+          }}
+        />
       </QueryClientProvider>
     </MotionConfig>
   );

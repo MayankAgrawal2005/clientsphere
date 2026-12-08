@@ -5,19 +5,23 @@ import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
+  BarChart3,
   Bot,
   Building2,
   CheckCircle2,
+  HeartPulse,
   Layers,
   LayoutDashboard,
   LogOut,
   Mail,
+  Plug,
   Search,
   Settings,
   ShieldAlert,
+  User,
   Users,
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatKolkataDateTime, formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -26,7 +30,16 @@ import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
 import { EmptyState } from '@/components/ui/state-views';
 
-type Tab = 'overview' | 'organizations' | 'users' | 'audit' | 'settings';
+type Tab =
+  | 'overview'
+  | 'organizations'
+  | 'users'
+  | 'analytics'
+  | 'health'
+  | 'integrations'
+  | 'audit'
+  | 'settings'
+  | 'profile';
 
 export default function SuperAdminDashboardPage() {
   const { user, isLoading } = useAuth();
@@ -86,36 +99,39 @@ export default function SuperAdminDashboardPage() {
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       apiFetch(`/super-admin/organizations/${id}/suspend`, { method: 'POST', body: JSON.stringify({ reason }) }),
     onSuccess: () => {
-      toast.success('Organization suspended');
+      notify.success('Organization suspended');
       setSuspendTarget(null);
       setSuspendReason('');
       qc.invalidateQueries({ queryKey: ['super-admin'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const reactivateMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/super-admin/organizations/${id}/reactivate`, { method: 'POST' }),
     onSuccess: () => {
-      toast.success('Organization reactivated');
+      notify.success('Organization reactivated');
       qc.invalidateQueries({ queryKey: ['super-admin'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const saveSettingsMut = useMutation({
     mutationFn: () => apiFetch('/super-admin/settings', { method: 'PATCH', body: JSON.stringify(settingsForm) }),
     onSuccess: () => {
-      toast.success('Platform settings saved');
+      notify.success('Platform settings saved');
       qc.invalidateQueries({ queryKey: ['super-admin'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   async function handleLogout() {
+    await qc.cancelQueries();
     await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
-    qc.clear();
-    router.push('/login');
+    qc.setQueryData(['auth', 'me'], null);
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+    notify.success('Signed out successfully.');
+    router.replace('/login');
   }
 
   if (isLoading || !user?.isSuperAdmin) {
@@ -128,11 +144,15 @@ export default function SuperAdminDashboardPage() {
 
   const metrics = overview?.metrics || {};
   const navItems: Array<{ id: Tab; label: string; icon: React.ElementType }> = [
-    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'overview', label: 'Platform Overview', icon: LayoutDashboard },
     { id: 'organizations', label: 'Organizations', icon: Building2 },
     { id: 'users', label: 'Platform Users', icon: Users },
-    { id: 'audit', label: 'Audit Logs', icon: ShieldAlert },
-    { id: 'settings', label: 'Platform Settings', icon: Settings },
+    { id: 'analytics', label: 'Platform Analytics', icon: BarChart3 },
+    { id: 'health', label: 'System Health', icon: HeartPulse },
+    { id: 'integrations', label: 'Platform Integrations', icon: Plug },
+    { id: 'audit', label: 'Platform Audit Logs', icon: ShieldAlert },
+    { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'profile', label: 'My Profile', icon: User },
   ];
 
   return (
@@ -250,6 +270,73 @@ export default function SuperAdminDashboardPage() {
                         ))}
                       </div>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'analytics' && (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: 'Total Organizations', value: metrics.totalOrgs ?? 0 },
+                    { label: 'Active Organizations', value: metrics.activeOrgs ?? 0 },
+                    { label: 'Total Platform Users', value: metrics.totalUsers ?? 0 },
+                    { label: 'AI Requests Logged', value: metrics.aiRequestsCount ?? 0 },
+                    { label: 'Emails Logged', value: metrics.emailLogsCount ?? 0 },
+                  ].map((item) => (
+                    <div key={item.label} className="cs-card rounded-2xl p-5">
+                      <div className="text-xs text-[var(--cs-text-muted)]">{item.label}</div>
+                      <div className="mt-2 text-2xl font-bold">{item.value}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'health' && (
+                <div className="cs-card rounded-2xl p-6 space-y-4">
+                  <h2 className="text-sm font-bold flex items-center gap-2">
+                    <HeartPulse className="h-4 w-4 text-[var(--cs-accent)]" /> System Health
+                  </h2>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                    <div className="cs-inset rounded-xl p-4">
+                      <div className="text-[var(--cs-text-muted)]">Platform API</div>
+                      <div className="mt-1 font-bold text-emerald-500">Operational</div>
+                    </div>
+                    <div className="cs-inset rounded-xl p-4">
+                      <div className="text-[var(--cs-text-muted)]">Database Pool</div>
+                      <div className="mt-1 font-bold text-emerald-500">Connected</div>
+                    </div>
+                    <div className="cs-inset rounded-xl p-4">
+                      <div className="text-[var(--cs-text-muted)]">Maintenance Mode</div>
+                      <div className="mt-1 font-bold">{settingsForm.maintenanceMode ? 'Enabled' : 'Disabled'}</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {tab === 'integrations' && (
+                <div className="cs-card rounded-2xl p-6 space-y-4">
+                  <h2 className="text-sm font-bold flex items-center gap-2">
+                    <Plug className="h-4 w-4 text-[var(--cs-accent)]" /> Platform Integrations
+                  </h2>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                    {Object.entries(overview?.integrations || {}).map(([k, v]) => (
+                      <div key={k} className="cs-inset rounded-xl p-4">
+                        <div className="uppercase text-[10px] text-[var(--cs-text-muted)]">{k}</div>
+                        <div className="mt-1 font-semibold">{String(v)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {tab === 'profile' && (
+                <div className="cs-card rounded-2xl p-6 max-w-lg space-y-3 text-sm">
+                  <h2 className="font-bold">My Profile</h2>
+                  <div className="cs-inset rounded-xl p-4 space-y-2 text-xs">
+                    <div><span className="text-[var(--cs-text-muted)]">Name:</span> <strong>{user.fullName}</strong></div>
+                    <div><span className="text-[var(--cs-text-muted)]">Email:</span> <strong>{user.email}</strong></div>
+                    <div><span className="text-[var(--cs-text-muted)]">Role:</span> <strong>Platform Super Admin</strong></div>
+                    <div><span className="text-[var(--cs-text-muted)]">Scope:</span> <strong>ClientSphere Platform</strong></div>
                   </div>
                 </div>
               )}

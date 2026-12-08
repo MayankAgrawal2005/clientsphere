@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Building2, Plus, Search, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatStatusLabel, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -30,7 +30,7 @@ export default function ContactsPage() {
   const createMut = useMutation({
     mutationFn: () => apiFetch('/contacts', { method: 'POST', body: JSON.stringify({ fullName, email: email || null, phone: phone || null }) }),
     onSuccess: () => {
-      toast.success('Contact created');
+      notify.success('Contact created');
       setShowCreate(false);
       setFullName('');
       setEmail('');
@@ -38,7 +38,7 @@ export default function ContactsPage() {
       qc.invalidateQueries({ queryKey: ['contacts'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const contacts = data?.data || [];

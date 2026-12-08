@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { DndContext, DragEndEvent, useDraggable, useDroppable } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calendar, Plus, Search, UserCheck, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatINRFromPaise, formatKolkataDateTime, hasPermission, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -221,13 +221,13 @@ export default function PipelinePage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Opportunity created');
+      notify.success('Opportunity created');
       setShowCreate(false);
       setForm({ title: '', companyId: '', expectedValueINR: '' });
       qc.invalidateQueries({ queryKey: ['opportunities'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to create opportunity'),
+    onError: (err: any) => notify.error(err.message || 'Unable to create opportunity'),
   });
 
   const assignMut = useMutation({
@@ -237,14 +237,14 @@ export default function PipelinePage() {
         body: JSON.stringify({ ownerId: assignOwnerId, reason: assignReason || undefined }),
       }),
     onSuccess: (res) => {
-      toast.success(`Opportunity assigned to ${res.data?.owner?.fullName || 'representative'}.`);
+      notify.success(`Opportunity assigned to ${res.data?.owner?.fullName || 'representative'}.`);
       setAssignTarget(null);
       setAssignOwnerId('');
       setAssignReason('');
       qc.invalidateQueries({ queryKey: ['opportunities'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to assign opportunity'),
+    onError: (err: any) => notify.error(err.message || 'Unable to assign opportunity'),
   });
 
   const stageMutation = useMutation({
@@ -266,7 +266,7 @@ export default function PipelinePage() {
       return { prev };
     },
     onSuccess: () => {
-      toast.success('Opportunity stage updated');
+      notify.success('Opportunity stage updated');
       setClosingModal(null);
       setReason('');
       qc.invalidateQueries({ queryKey: ['opportunities'] });
@@ -274,7 +274,7 @@ export default function PipelinePage() {
     },
     onError: (err: any, _vars, ctx: any) => {
       if (ctx?.prev) qc.setQueryData(['opportunities', user?.organizationId, user?.id], ctx.prev);
-      toast.error(err.message || 'Unable to update stage');
+      notify.error(err.message || 'Unable to update stage');
     },
   });
 

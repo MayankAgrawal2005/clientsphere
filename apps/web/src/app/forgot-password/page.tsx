@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { Mail } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
@@ -19,9 +19,9 @@ export default function ForgotPasswordPage() {
     try {
       await apiFetch('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email }) });
       setSent(true);
-      toast.success('If an account exists, a password reset link has been sent.');
+      notify.success('If an account exists, a password reset link has been sent.');
     } catch (err: any) {
-      toast.error(err.message);
+      notify.error(err.message);
     } finally {
       setLoading(false);
     }

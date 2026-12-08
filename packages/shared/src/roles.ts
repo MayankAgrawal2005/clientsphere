@@ -41,6 +41,8 @@ export type Permission =
   | 'campaign:write'
   | 'support:read'
   | 'support:write'
+  | 'task:read'
+  | 'task:write'
   | 'onboarding:read'
   | 'onboarding:write'
   | 'reports:read'
@@ -82,6 +84,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'campaign:write',
     'support:read',
     'support:write',
+    'task:read',
+    'task:write',
     'onboarding:read',
     'onboarding:write',
     'reports:read',
@@ -101,6 +105,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'opportunity:collaborate',
     'quotation:read',
     'payment:read',
+    'task:read',
+    'task:write',
     'reports:read',
     'reports:export',
   ],
@@ -121,6 +127,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'quotation:write',
     'payment:request',
     'payment:read',
+    'task:read',
+    'task:write',
     'reports:read',
   ],
   [UserRole.MARKETING_USER]: [
@@ -143,6 +151,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'company:read',
     'support:read',
     'support:write',
+    'task:read',
+    'task:write',
     'onboarding:read',
     'onboarding:write',
     'reports:read',

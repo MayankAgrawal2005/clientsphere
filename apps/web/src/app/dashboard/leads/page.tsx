@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightCircle, Plus, Search, Sparkles, UserCheck, Users } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatINRFromPaise, formatKolkataDateTime, formatStatusLabel, hasPermission, LeadStatus, UserRole } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
@@ -88,7 +88,7 @@ export default function LeadsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Lead created successfully.');
+      notify.success('Lead created successfully.');
       setShowCreate(false);
       setForm({
         fullName: '',
@@ -105,7 +105,7 @@ export default function LeadsPage() {
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to create lead.'),
+    onError: (err: any) => notify.error(err.message || 'Unable to create lead.'),
   });
 
   const assignMutation = useMutation({
@@ -119,13 +119,13 @@ export default function LeadsPage() {
         }),
       }),
     onSuccess: (res) => {
-      toast.success(`Lead assigned to ${res.data?.owner?.fullName || 'representative'}.`);
+      notify.success(`Lead assigned to ${res.data?.owner?.fullName || 'representative'}.`);
       setAssignTarget(null);
       setAssignForm({ ownerId: '', reason: '', nextFollowUpAt: '' });
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to assign lead.'),
+    onError: (err: any) => notify.error(err.message || 'Unable to assign lead.'),
   });
 
   const bulkAssignMutation = useMutation({
@@ -139,25 +139,25 @@ export default function LeadsPage() {
         }),
       }),
     onSuccess: (res) => {
-      toast.success(`${res.updatedCount} lead(s) assigned to ${res.assignedToName}.`);
+      notify.success(`${res.updatedCount} lead(s) assigned to ${res.assignedToName}.`);
       setBulkAssignOpen(false);
       setSelectedIds([]);
       setAssignForm({ ownerId: '', reason: '', nextFollowUpAt: '' });
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to assign leads.'),
+    onError: (err: any) => notify.error(err.message || 'Unable to assign leads.'),
   });
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: LeadStatus }) =>
       apiFetch(`/leads/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
     onSuccess: () => {
-      toast.success('Lead status updated.');
+      notify.success('Lead status updated.');
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message),
+    onError: (err: any) => notify.error(err.message),
   });
 
   const convertMutation = useMutation({
@@ -176,7 +176,7 @@ export default function LeadsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success('Lead converted to Company, Contact & Opportunity.');
+      notify.success('Lead converted to Company, Contact & Opportunity.');
       setConvertTarget(null);
       qc.invalidateQueries({ queryKey: ['leads'] });
       qc.invalidateQueries({ queryKey: ['opportunities'] });
@@ -184,7 +184,7 @@ export default function LeadsPage() {
       qc.invalidateQueries({ queryKey: ['companies'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (err: any) => toast.error(err.message || 'Unable to convert lead.'),
+    onError: (err: any) => notify.error(err.message || 'Unable to convert lead.'),
   });
 
   const leads = data?.data || [];

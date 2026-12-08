@@ -27,12 +27,13 @@ import {
   X,
 } from 'lucide-react';
 import { hasPermission, Permission, ROLE_LABELS, UserRole } from '@clientsphere/shared';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { useAuth } from '@/components/Providers';
 import { apiFetch } from '@/lib/api';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { ErrorState } from '@/components/ui/state-views';
 
 interface NavItem {
   label: string;
@@ -45,7 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Leads', href: '/dashboard/leads', icon: UserPlus, permission: 'lead:read' },
   { label: 'Sales Pipeline', href: '/dashboard/pipeline', icon: GitBranch, permission: 'opportunity:read' },
-  { label: 'Tasks & Follow-ups', href: '/dashboard/tasks', icon: CheckSquare },
+  { label: 'Tasks & Follow-ups', href: '/dashboard/tasks', icon: CheckSquare, permission: 'task:read' },
   { label: 'Contacts', href: '/dashboard/contacts', icon: Users, permission: 'contact:read' },
   { label: 'Companies', href: '/dashboard/companies', icon: Building2, permission: 'company:read' },
   { label: 'Quotations', href: '/dashboard/quotations', icon: FileText, permission: 'quotation:read' },
@@ -89,12 +90,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     (item) => !item.permission || hasPermission(user.role as UserRole, item.permission)
   );
 
-  const currentTitle = allowedNav.find((n) => n.href === pathname)?.label || 'Workspace';
+  const matchedNav = NAV_ITEMS.find((n) => n.href === pathname);
+  const routeAllowed = !matchedNav?.permission || hasPermission(user.role as UserRole, matchedNav.permission);
+  const currentTitle = matchedNav?.label || 'Workspace';
 
   async function handleLogout() {
+    await qc.cancelQueries();
     await apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
-    qc.clear();
-    router.push('/login');
+    qc.setQueryData(['auth', 'me'], null);
+    qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'auth' });
+    notify.success('Signed out successfully.');
+    router.replace('/login');
   }
 
   async function handleSwitchOrg(orgId: string) {
@@ -102,9 +108,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       await apiFetch('/auth/switch-org', { method: 'POST', body: JSON.stringify({ organizationId: orgId }) });
       qc.clear();
       await refetch();
-      toast.success('Workspace switched');
+      notify.success('Workspace switched');
     } catch (err: any) {
-      toast.error(err.message);
+      notify.error(err.message);
     }
   }
 
@@ -125,7 +131,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         { role: 'assistant', content: res.message.content, isDemoOutput: res.message.isDemoOutput },
       ]);
     } catch (err: any) {
-      toast.error(err.message || 'The AI assistant is temporarily unavailable.');
+      notify.error(err.message || 'The AI assistant is temporarily unavailable.');
     } finally {
       setCopilotBusy(false);
     }
@@ -233,7 +239,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+          {routeAllowed ? (
+            children
+          ) : (
+            <ErrorState
+              message="You do not have permission to access this workspace section."
+              onRetry={() => router.replace('/dashboard')}
+            />
+          )}
+        </main>
       </div>
 
       {/* Contextual AI Copilot Drawer */}

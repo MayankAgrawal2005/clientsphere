@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatStatusLabel, TicketPriority, TicketStatus } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
+import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-views';
 
 export default function SupportPage() {
   const qc = useQueryClient();
@@ -14,8 +15,14 @@ export default function SupportPage() {
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
 
-  const { data: ticketsRes } = useQuery({ queryKey: ['tickets'], queryFn: () => apiFetch('/support/tickets') });
-  const { data: onboardingRes } = useQuery({ queryKey: ['onboarding'], queryFn: () => apiFetch('/support/onboarding') });
+  const { data: ticketsRes, isLoading: loadingTickets, isError: errorTickets, refetch: refetchTickets } = useQuery({
+    queryKey: ['tickets'],
+    queryFn: () => apiFetch('/support/tickets'),
+  });
+  const { data: onboardingRes, isLoading: loadingOnboarding, isError: errorOnboarding, refetch: refetchOnboarding } = useQuery({
+    queryKey: ['onboarding'],
+    queryFn: () => apiFetch('/support/onboarding'),
+  });
 
   const createTicket = useMutation({
     mutationFn: () =>
@@ -24,14 +31,14 @@ export default function SupportPage() {
         body: JSON.stringify({ subject, description, priority: TicketPriority.HIGH }),
       }),
     onSuccess: () => {
-      toast.success('Support ticket created');
+      notify.success('Support ticket created');
       setShowCreate(false);
       setSubject('');
       setDescription('');
       qc.invalidateQueries({ queryKey: ['tickets'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   const resolveTicket = useMutation({
@@ -41,7 +48,7 @@ export default function SupportPage() {
         body: JSON.stringify({ status: TicketStatus.RESOLVED, resolutionNotes: 'Resolved by support team.' }),
       }),
     onSuccess: () => {
-      toast.success('Ticket marked resolved');
+      notify.success('Ticket marked resolved');
       qc.invalidateQueries({ queryKey: ['tickets'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
@@ -60,41 +67,57 @@ export default function SupportPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="cs-card rounded-2xl p-6 space-y-3">
           <h2 className="text-sm font-bold">Support Tickets</h2>
-          {(ticketsRes?.data || []).map((t: any) => (
-            <div key={t.id} className="cs-card-sm rounded-xl p-4">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-[var(--cs-accent)]">{t.ticketRef} · {formatStatusLabel(t.priority)}</span>
-                <span className="cs-inset rounded-full px-2.5 py-0.5 font-semibold">{formatStatusLabel(t.status)}</span>
+          {loadingTickets ? (
+            <LoadingState label="Loading support tickets..." />
+          ) : errorTickets ? (
+            <ErrorState message="Unable to load support tickets." onRetry={refetchTickets} />
+          ) : (ticketsRes?.data || []).length === 0 ? (
+            <EmptyState title="No support tickets found" description="Create a support ticket when a customer needs assistance." />
+          ) : (
+            (ticketsRes?.data || []).map((t: any) => (
+              <div key={t.id} className="cs-card-sm rounded-xl p-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-bold text-[var(--cs-accent)]">{t.ticketRef} · {formatStatusLabel(t.priority)}</span>
+                  <span className="cs-inset rounded-full px-2.5 py-0.5 font-semibold">{formatStatusLabel(t.status)}</span>
+                </div>
+                <div className="mt-1.5 text-sm font-bold">{t.subject}</div>
+                <p className="mt-1 text-xs text-[var(--cs-text-muted)]">{t.description}</p>
+                {t.status !== 'RESOLVED' && (
+                  <button onClick={() => resolveTicket.mutate(t.id)} className="cs-btn-secondary mt-3 px-3 py-1 text-xs">
+                    Mark Resolved
+                  </button>
+                )}
               </div>
-              <div className="mt-1.5 text-sm font-bold">{t.subject}</div>
-              <p className="mt-1 text-xs text-[var(--cs-text-muted)]">{t.description}</p>
-              {t.status !== 'RESOLVED' && (
-                <button onClick={() => resolveTicket.mutate(t.id)} className="cs-btn-secondary mt-3 px-3 py-1 text-xs">
-                  Mark Resolved
-                </button>
-              )}
-            </div>
-          ))}
+            ))
+          )}
         </div>
 
         <div className="cs-card rounded-2xl p-6 space-y-3">
           <h2 className="text-sm font-bold">Customer Onboarding</h2>
-          {(onboardingRes?.data || []).map((ob: any) => (
-            <div key={ob.id} className="cs-card-sm rounded-xl p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold">{ob.company?.name}</span>
-                <span className="cs-inset rounded-full px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatStatusLabel(ob.status)}
-                </span>
+          {loadingOnboarding ? (
+            <LoadingState label="Loading onboarding records..." />
+          ) : errorOnboarding ? (
+            <ErrorState message="Unable to load onboarding records." onRetry={refetchOnboarding} />
+          ) : (onboardingRes?.data || []).length === 0 ? (
+            <EmptyState title="No customers awaiting onboarding" description="Customer onboarding checklists appear automatically when deals are won." />
+          ) : (
+            (onboardingRes?.data || []).map((ob: any) => (
+              <div key={ob.id} className="cs-card-sm rounded-xl p-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-bold">{ob.company?.name}</span>
+                  <span className="cs-inset rounded-full px-2.5 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    {formatStatusLabel(ob.status)}
+                  </span>
+                </div>
+                <div className="text-xs text-[var(--cs-text-muted)] mt-0.5">Deal: {ob.opportunity?.title}</div>
+                <ul className="mt-2.5 space-y-1 text-xs">
+                  {(ob.checklistJson || []).map((c: any, i: number) => (
+                    <li key={i}>{c.done ? '✓' : '○'} {c.step}</li>
+                  ))}
+                </ul>
               </div>
-              <div className="text-xs text-[var(--cs-text-muted)] mt-0.5">Deal: {ob.opportunity?.title}</div>
-              <ul className="mt-2.5 space-y-1 text-xs">
-                {(ob.checklistJson || []).map((c: any, i: number) => (
-                  <li key={i}>{c.done ? '✓' : '○'} {c.step}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       </div>
 

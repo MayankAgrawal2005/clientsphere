@@ -3,36 +3,37 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bot, Check, Play, X } from 'lucide-react';
-import { toast } from 'sonner';
+import { notify } from '@/lib/notify';
 import { formatStatusLabel } from '@clientsphere/shared';
 import { apiFetch } from '@/lib/api';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { EmptyState, ErrorState } from '@/components/ui/state-views';
 
 export default function AiAgentPage() {
   const qc = useQueryClient();
   const [goal, setGoal] = useState('Review overdue follow-ups and propose a priority task');
 
-  const { data: runsRes, isLoading } = useQuery({ queryKey: ['agent-runs'], queryFn: () => apiFetch('/ai/agent/runs') });
+  const { data: runsRes, isLoading, isError, refetch } = useQuery({ queryKey: ['agent-runs'], queryFn: () => apiFetch('/ai/agent/runs') });
 
   const startRun = useMutation({
     mutationFn: () => apiFetch('/ai/agent/runs', { method: 'POST', body: JSON.stringify({ goal }) }),
     onSuccess: () => {
-      toast.success('Follow-up proposal generated for your review.');
+      notify.success('Follow-up proposal generated for your review.');
       qc.invalidateQueries({ queryKey: ['agent-runs'] });
     },
-    onError: (e: any) => toast.error(e.message || 'Unable to generate AI proposal.'),
+    onError: (e: any) => notify.error(e.message || 'Unable to generate AI proposal.'),
   });
 
   const decideApproval = useMutation({
     mutationFn: ({ id, decision }: { id: string; decision: 'APPROVED' | 'REJECTED' }) =>
       apiFetch(`/ai/approvals/${id}/decide`, { method: 'POST', body: JSON.stringify({ decision }) }),
     onSuccess: (res) => {
-      toast.success(`Proposal ${formatStatusLabel(res.data.status)}`);
+      notify.success(`Proposal ${formatStatusLabel(res.data.status)}`);
       qc.invalidateQueries({ queryKey: ['agent-runs'] });
       qc.invalidateQueries({ queryKey: ['dashboard', 'reports'] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => notify.error(e.message),
   });
 
   return (
@@ -53,6 +54,14 @@ export default function AiAgentPage() {
 
       {isLoading ? (
         <div className="cs-card rounded-2xl py-12 flex justify-center"><NeumorphicLoader label="Loading proposals..." /></div>
+      ) : isError ? (
+        <ErrorState message="Unable to load AI assistant proposals." onRetry={refetch} />
+      ) : (runsRes?.data || []).length === 0 ? (
+        <EmptyState
+          icon={Bot}
+          title="No conversations yet"
+          description="Enter a goal above and click Generate AI Proposal to review suggested CRM actions."
+        />
       ) : (
         <div className="space-y-4">
           {(runsRes?.data || []).map((run: any) => (
