@@ -65,10 +65,12 @@ export const convertLeadSchema = z.object({
   contactId: z.string().uuid().optional(),
   createOpportunity: z.boolean().default(true),
   opportunityTitle: z.string().min(2).max(200).optional(),
-  expectedValuePaise: z.number().int().nonnegative().default(0),
+  expectedValuePaise: z.number().int().nonnegative().nullable().optional(),
+  ownerId: z.string().uuid().optional().nullable(),
   pipelineId: z.string().uuid().optional(),
   stageId: z.string().uuid().optional(),
-  expectedCloseDate: z.string().datetime().optional(),
+  expectedCloseDate: z.string().datetime().optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
 });
 
 export const createContactSchema = z.object({
@@ -122,7 +124,9 @@ export const createTaskSchema = z.object({
 
 export const createQuotationSchema = z.object({
   opportunityId: z.string().uuid(),
+  title: z.string().min(2).max(200).optional(),
   validUntil: z.string().datetime(),
+  termsAndConditions: z.string().max(4000).optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
   items: z
     .array(

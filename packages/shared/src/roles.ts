@@ -88,7 +88,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   [UserRole.SALES_MANAGER]: [
     'ai:use',
     'ai:approve',
-    'lead:create',
     'lead:read',
     'lead:read_all',
     'lead:update',
@@ -104,6 +103,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'opportunity:collaborate',
     'quotation:read',
     'quotation:write',
+    'payment:request',
     'payment:read',
     'reports:read',
     'reports:export',
@@ -111,7 +111,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
   [UserRole.SALES_REP]: [
     'ai:use',
     'ai:approve',
-    'lead:create',
     'lead:read',
     'lead:update',
     'lead:convert',
