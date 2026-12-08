@@ -9,6 +9,7 @@ export interface AccessTokenPayload {
   orgId: string;
   role: UserRole;
   sessionId: string;
+  isSuperAdmin?: boolean;
 }
 
 export function signAccessToken(payload: AccessTokenPayload): string {

@@ -12,10 +12,33 @@ opportunitiesRouter.use(authenticate);
 
 opportunitiesRouter.get('/pipelines', requirePermission('opportunity:read'), async (req, res, next) => {
   try {
-    const pipelines = await prisma.pipeline.findMany({
+    let pipelines = await prisma.pipeline.findMany({
       where: { organizationId: req.auth!.orgId },
       include: { stages: { orderBy: { orderIndex: 'asc' } } },
     });
+
+    if (pipelines.length === 0) {
+      const created = await prisma.pipeline.create({
+        data: {
+          organizationId: req.auth!.orgId,
+          name: 'Standard Sales Pipeline',
+          isDefault: true,
+          stages: {
+            create: [
+              { name: 'Discovery', orderIndex: 1, probability: 15, isWon: false, isLost: false },
+              { name: 'Qualification', orderIndex: 2, probability: 35, isWon: false, isLost: false },
+              { name: 'Proposal', orderIndex: 3, probability: 60, isWon: false, isLost: false },
+              { name: 'Negotiation', orderIndex: 4, probability: 80, isWon: false, isLost: false },
+              { name: 'Closed Won', orderIndex: 5, probability: 100, isWon: true, isLost: false },
+              { name: 'Closed Lost', orderIndex: 6, probability: 0, isWon: false, isLost: true },
+            ],
+          },
+        },
+        include: { stages: { orderBy: { orderIndex: 'asc' } } },
+      });
+      pipelines = [created];
+    }
+
     res.json({ data: pipelines });
   } catch (err) {
     next(err);

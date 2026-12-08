@@ -23,6 +23,7 @@ import { integrationsRouter } from './routes/integrations.routes';
 import { reportsRouter } from './routes/reports.routes';
 import { aiRouter } from './routes/ai.routes';
 import { webhooksRouter } from './routes/webhooks.routes';
+import { superAdminRouter } from './routes/super-admin.routes';
 
 export function createApp() {
   const app = express();
@@ -83,6 +84,7 @@ export function createApp() {
   app.use('/api/v1/integrations', integrationsRouter);
   app.use('/api/v1/reports', reportsRouter);
   app.use('/api/v1/ai', aiRouter);
+  app.use('/api/v1/super-admin', superAdminRouter);
 
   app.use(errorHandler);
   return app;
