@@ -761,6 +761,40 @@ authRouter.post('/reset-password', async (req, res, next) => {
   }
 });
 
+authRouter.get('/invitation-preview', async (req, res, next) => {
+  try {
+    const token = String(req.query.token || '');
+    if (!token || token.length < 16) {
+      throw new AppError(400, 'INVALID_INVITATION', 'Invitation link is invalid.');
+    }
+
+    const inv = await prisma.staffInvitation.findUnique({
+      where: { tokenHash: hashToken(token) },
+      include: { organization: { select: { name: true } } },
+    });
+
+    if (!inv) {
+      throw new AppError(404, 'INVALID_INVITATION', 'Invitation not found or invalid.');
+    }
+    if (inv.status === 'ACCEPTED') {
+      return res.json({ status: 'ACCEPTED', email: inv.email, fullName: inv.fullName, organizationName: inv.organization.name });
+    }
+    if (inv.status !== 'PENDING' || inv.expiresAt < new Date()) {
+      throw new AppError(400, 'EXPIRED_INVITATION', 'This invitation has expired or been revoked.');
+    }
+
+    res.json({
+      status: 'PENDING',
+      fullName: inv.fullName,
+      email: inv.email,
+      role: inv.role,
+      organizationName: inv.organization.name,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 authRouter.post('/activate-invitation', async (req, res, next) => {
   try {
     const parsed = activateInvitationSchema.safeParse(req.body);

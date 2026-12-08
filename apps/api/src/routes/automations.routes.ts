@@ -18,7 +18,7 @@ automationsRouter.get('/', requirePermission('automation:manage'), async (req, r
       }),
       prisma.automationExecution.findMany({
         where: { organizationId: req.auth!.orgId },
-        include: { rule: { select: { name: true } }, steps: true },
+        include: { rule: { select: { name: true, triggerEvent: true } }, steps: true },
         orderBy: { startedAt: 'desc' },
         take: 30,
       }),
@@ -45,7 +45,7 @@ automationsRouter.post('/', requirePermission('automation:manage'), async (req, 
       isEnabled: z.boolean().default(true),
     });
     const parsed = schema.safeParse(req.body);
-    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid automation rule payload');
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid automation rule details');
 
     const rule = await prisma.automationRule.create({
       data: {
@@ -76,6 +76,20 @@ automationsRouter.patch('/:id/toggle', requirePermission('automation:manage'), a
       data: { isEnabled: !rule.isEnabled, version: { increment: 1 } },
     });
     res.json({ data: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+automationsRouter.delete('/:id', requirePermission('automation:manage'), async (req, res, next) => {
+  try {
+    const rule = await prisma.automationRule.findFirst({
+      where: { id: String(req.params.id), organizationId: req.auth!.orgId },
+    });
+    if (!rule) throw new AppError(404, 'NOT_FOUND', 'Automation rule not found');
+
+    await prisma.automationRule.delete({ where: { id: rule.id } });
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

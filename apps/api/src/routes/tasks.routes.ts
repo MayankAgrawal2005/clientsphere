@@ -12,9 +12,11 @@ tasksRouter.use(authenticate);
 tasksRouter.get('/tasks', async (req, res, next) => {
   try {
     const status = req.query.status ? String(req.query.status) : undefined;
+    const isRep = req.auth!.role === 'SALES_REP';
     const tasks = await prisma.task.findMany({
       where: {
         organizationId: req.auth!.orgId,
+        ...(isRep ? { OR: [{ assigneeId: req.auth!.userId }, { createdById: req.auth!.userId }] } : {}),
         ...(status ? { status: status as PrismaTaskStatus } : {}),
       },
       include: {

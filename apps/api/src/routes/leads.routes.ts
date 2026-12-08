@@ -16,6 +16,7 @@ import { authenticate, requirePermission } from '../middleware/auth';
 import { AppError } from '../middleware/error';
 import { recordAuditLog } from '../services/audit.service';
 import { emitDomainEvent } from '../services/automation.service';
+import { getLeadScopeWhere } from '../lib/scope';
 
 export const leadsRouter = Router();
 leadsRouter.use(authenticate);
@@ -64,33 +65,31 @@ leadsRouter.get('/', requirePermission('lead:read'), async (req, res, next) => {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const search = String(req.query.search || '').trim();
     const status = req.query.status ? String(req.query.status) : undefined;
+    const ownerId = req.query.ownerId ? String(req.query.ownerId) : undefined;
+    const unassigned = req.query.unassigned === 'true';
+    const sourceId = req.query.sourceId ? String(req.query.sourceId) : undefined;
+    const minScore = req.query.minScore ? Number(req.query.minScore) : undefined;
 
-    const where: Prisma.LeadWhereInput = {
-      organizationId: req.auth!.orgId,
-      deletedAt: null,
-      ...(status ? { status: status as PrismaLeadStatus } : {}),
-      ...(search
-        ? {
-            OR: [
-              { fullName: { contains: search, mode: 'insensitive' } },
-              { email: { contains: search, mode: 'insensitive' } },
-              { companyName: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    };
+    const scopeWhere = await getLeadScopeWhere(req.auth!);
 
-    // Sales reps see assigned/owned/shared leads
-    if (req.auth!.role === UserRole.SALES_REP) {
-      const shares = await prisma.recordShare.findMany({
-        where: { organizationId: req.auth!.orgId, entityType: 'LEAD', sharedWithId: req.auth!.userId },
-        select: { entityId: true },
+    const filters: Prisma.LeadWhereInput[] = [scopeWhere];
+    if (status) filters.push({ status: status as PrismaLeadStatus });
+    if (ownerId) filters.push({ ownerId });
+    if (unassigned) filters.push({ ownerId: null });
+    if (sourceId) filters.push({ sourceId });
+    if (minScore !== undefined && !Number.isNaN(minScore)) filters.push({ score: { gte: minScore } });
+    if (search) {
+      filters.push({
+        OR: [
+          { fullName: { contains: search, mode: 'insensitive' } },
+          { email: { contains: search, mode: 'insensitive' } },
+          { companyName: { contains: search, mode: 'insensitive' } },
+          { interestedService: { contains: search, mode: 'insensitive' } },
+        ],
       });
-      where.OR = [
-        { ownerId: req.auth!.userId },
-        ...(shares.length ? [{ id: { in: shares.map((s) => s.entityId) } }] : []),
-      ];
     }
+
+    const where: Prisma.LeadWhereInput = { AND: filters };
 
     const [items, total] = await Promise.all([
       prisma.lead.findMany({
@@ -99,6 +98,7 @@ leadsRouter.get('/', requirePermission('lead:read'), async (req, res, next) => {
           owner: { select: { id: true, fullName: true, email: true } },
           source: { select: { id: true, name: true } },
           scoreDetails: true,
+          activities: { orderBy: { occurredAt: 'desc' }, take: 1, select: { id: true, subject: true, occurredAt: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * limit,
@@ -332,9 +332,81 @@ leadsRouter.patch('/:id', requirePermission('lead:update'), async (req, res, nex
   }
 });
 
+leadsRouter.post('/bulk-assign', requirePermission('lead:assign'), async (req, res, next) => {
+  try {
+    const schema = z.object({
+      leadIds: z.array(z.string().uuid()).min(1).max(100),
+      ownerId: z.string().uuid(),
+      teamId: z.string().uuid().optional().nullable(),
+      reason: z.string().max(300).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Valid leadIds and ownerId required');
+
+    const targetMember = await prisma.organizationMembership.findUnique({
+      where: { organizationId_userId: { organizationId: req.auth!.orgId, userId: parsed.data.ownerId } },
+      include: { user: { select: { fullName: true } } },
+    });
+    if (!targetMember || !targetMember.isActive) {
+      throw new AppError(400, 'INVALID_OWNER', 'Target employee is not active in this organization');
+    }
+
+    const leads = await prisma.lead.findMany({
+      where: { id: { in: parsed.data.leadIds }, organizationId: req.auth!.orgId, deletedAt: null },
+    });
+
+    await prisma.$transaction(async (tx) => {
+      for (const lead of leads) {
+        await tx.lead.update({
+          where: { id: lead.id },
+          data: {
+            ownerId: parsed.data.ownerId,
+            ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
+            version: { increment: 1 },
+          },
+        });
+        await tx.leadAssignmentHistory.create({
+          data: {
+            organizationId: req.auth!.orgId,
+            leadId: lead.id,
+            fromOwnerId: lead.ownerId,
+            toOwnerId: parsed.data.ownerId,
+            assignedById: req.auth!.userId,
+            reason: parsed.data.reason ?? 'Bulk assigned by manager',
+          },
+        });
+        // Revoke obsolete record shares on reassignment
+        await tx.recordShare.deleteMany({
+          where: { organizationId: req.auth!.orgId, entityType: 'LEAD', entityId: lead.id },
+        });
+      }
+      if (leads.length > 0) {
+        await tx.notification.create({
+          data: {
+            organizationId: req.auth!.orgId,
+            userId: parsed.data.ownerId,
+            title: `${leads.length} lead(s) assigned to you`,
+            message: `${req.auth!.fullName} assigned ${leads.length} lead(s) to you.`,
+            linkUrl: '/dashboard/leads',
+          },
+        });
+      }
+    });
+
+    res.json({ ok: true, updatedCount: leads.length, assignedToName: targetMember.user.fullName });
+  } catch (err) {
+    next(err);
+  }
+});
+
 leadsRouter.post('/:id/assign', requirePermission('lead:assign'), async (req, res, next) => {
   try {
-    const schema = z.object({ ownerId: z.string().uuid(), reason: z.string().max(300).optional() });
+    const schema = z.object({
+      ownerId: z.string().uuid(),
+      teamId: z.string().uuid().optional().nullable(),
+      nextFollowUpAt: z.string().datetime().optional().nullable(),
+      reason: z.string().max(300).optional(),
+    });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Valid ownerId required');
 
@@ -342,6 +414,7 @@ leadsRouter.post('/:id/assign', requirePermission('lead:assign'), async (req, re
       prisma.lead.findFirst({ where: { id: String(req.params.id), organizationId: req.auth!.orgId, deletedAt: null } }),
       prisma.organizationMembership.findUnique({
         where: { organizationId_userId: { organizationId: req.auth!.orgId, userId: parsed.data.ownerId } },
+        include: { user: { select: { fullName: true } } },
       }),
     ]);
 
@@ -353,7 +426,13 @@ leadsRouter.post('/:id/assign', requirePermission('lead:assign'), async (req, re
     const updated = await prisma.$transaction(async (tx) => {
       const l = await tx.lead.update({
         where: { id: lead.id },
-        data: { ownerId: parsed.data.ownerId, version: { increment: 1 } },
+        data: {
+          ownerId: parsed.data.ownerId,
+          ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
+          ...(parsed.data.nextFollowUpAt ? { nextFollowUpAt: new Date(parsed.data.nextFollowUpAt) } : {}),
+          version: { increment: 1 },
+        },
+        include: { owner: { select: { id: true, fullName: true, email: true } } },
       });
       await tx.leadAssignmentHistory.create({
         data: {
@@ -362,7 +441,30 @@ leadsRouter.post('/:id/assign', requirePermission('lead:assign'), async (req, re
           fromOwnerId: lead.ownerId,
           toOwnerId: parsed.data.ownerId,
           assignedById: req.auth!.userId,
-          reason: parsed.data.reason ?? 'Assigned by manager/marketing',
+          reason: parsed.data.reason ?? 'Assigned by manager',
+        },
+      });
+      // Revoke obsolete record shares on reassignment
+      await tx.recordShare.deleteMany({
+        where: { organizationId: req.auth!.orgId, entityType: 'LEAD', entityId: lead.id },
+      });
+      await tx.activity.create({
+        data: {
+          organizationId: req.auth!.orgId,
+          type: 'NOTE',
+          subject: `Lead assigned to ${targetMember.user.fullName}`,
+          description: parsed.data.reason ?? null,
+          createdById: req.auth!.userId,
+          leadId: lead.id,
+        },
+      });
+      await tx.notification.create({
+        data: {
+          organizationId: req.auth!.orgId,
+          userId: parsed.data.ownerId,
+          title: 'New lead assigned',
+          message: `${lead.fullName}${lead.companyName ? ` (${lead.companyName})` : ''} was assigned to you.`,
+          linkUrl: '/dashboard/leads',
         },
       });
       return l;
@@ -457,7 +559,7 @@ leadsRouter.post('/:id/convert', requirePermission('lead:convert'), async (req, 
         }
       }
 
-      // Link Contact <-> Company (M:N)
+      // Link Contact <-> Company (M:N) — never use interestedService as relationshipType
       await tx.contactCompany.upsert({
         where: {
           organizationId_contactId_companyId: {
@@ -466,17 +568,18 @@ leadsRouter.post('/:id/convert', requirePermission('lead:convert'), async (req, 
             companyId,
           },
         },
-        update: { jobTitle: lead.jobTitle ?? undefined },
+        update: { ...(lead.jobTitle ? { jobTitle: lead.jobTitle } : {}) },
         create: {
           organizationId: req.auth!.orgId,
           contactId,
           companyId,
-          jobTitle: lead.jobTitle,
+          jobTitle: lead.jobTitle ?? null,
+          relationshipType: 'NOT_SPECIFIED',
           isPrimary: true,
         },
       });
 
-      // 3. Optionally create Opportunity
+      // 3. Optionally create Opportunity (NO arbitrary ₹50,000 fallback; preserve assigned ownerId)
       let opportunityId: string | null = null;
       if (parsed.data.createOpportunity) {
         const pipeline = await tx.pipeline.findFirst({
@@ -486,16 +589,24 @@ leadsRouter.post('/:id/convert', requirePermission('lead:convert'), async (req, 
         if (!pipeline || pipeline.stages.length === 0) {
           throw new AppError(400, 'NO_PIPELINE', 'No default sales pipeline configured');
         }
-        const firstStage = pipeline.stages[0];
+        const firstStage = parsed.data.stageId
+          ? pipeline.stages.find((s) => s.id === parsed.data.stageId) || pipeline.stages[0]
+          : pipeline.stages[0];
+
+        const resolvedValuePaise =
+          parsed.data.expectedValuePaise !== undefined
+            ? parsed.data.expectedValuePaise
+            : lead.estimatedBudgetPaise ?? null;
+
         const opp = await tx.opportunity.create({
           data: {
             organizationId: req.auth!.orgId,
-            title: parsed.data.opportunityTitle || `${lead.companyName || lead.fullName} — Deal`,
+            title: parsed.data.opportunityTitle || `${lead.companyName || lead.fullName} — ${lead.interestedService || 'Opportunity'}`,
             companyId,
             pipelineId: parsed.data.pipelineId || pipeline.id,
-            stageId: parsed.data.stageId || firstStage.id,
-            ownerId: lead.ownerId || req.auth!.userId,
-            expectedValuePaise: parsed.data.expectedValuePaise || lead.estimatedBudgetPaise || 0,
+            stageId: firstStage.id,
+            ownerId: parsed.data.ownerId || lead.ownerId || req.auth!.userId,
+            expectedValuePaise: resolvedValuePaise,
             probability: firstStage.probability,
             expectedCloseDate: parsed.data.expectedCloseDate ? new Date(parsed.data.expectedCloseDate) : null,
             contacts: { create: { contactId, isPrimary: true } },

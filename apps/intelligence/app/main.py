@@ -122,7 +122,15 @@ def process_csv(req: CsvProcessRequest):
         phone = (raw.get("phone") or "").strip()
         company = (raw.get("companyName") or raw.get("company") or "").strip()
         title = (raw.get("jobTitle") or raw.get("title") or "").strip()
-        budget_raw = (raw.get("estimatedBudgetINR") or "0").strip()
+        budget_raw = (
+            raw.get("estimatedBudgetINR")
+            or raw.get("estimated_budget")
+            or raw.get("budget")
+            or raw.get("Budget")
+            or raw.get("estimatedBudget")
+            or "0"
+        ).strip()
+        budget_raw = re.sub(r"[^\d.]", "", budget_raw) or "0"
         consent_raw = (raw.get("consentMarketing") or "false").strip().lower()
 
         if not full_name:

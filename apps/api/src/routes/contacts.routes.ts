@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate, requirePermission } from '../middleware/auth';
 import { AppError } from '../middleware/error';
 import { recordAuditLog } from '../services/audit.service';
+import { getContactScopeWhere } from '../lib/scope';
 
 export const contactsRouter = Router();
 contactsRouter.use(authenticate);
@@ -12,18 +13,22 @@ contactsRouter.use(authenticate);
 contactsRouter.get('/', requirePermission('contact:read'), async (req, res, next) => {
   try {
     const search = String(req.query.search || '').trim();
+    const scopeWhere = getContactScopeWhere(req.auth!);
     const contacts = await prisma.contact.findMany({
       where: {
-        organizationId: req.auth!.orgId,
-        deletedAt: null,
-        ...(search
-          ? {
-              OR: [
-                { fullName: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
+        AND: [
+          scopeWhere,
+          ...(search
+            ? [
+                {
+                  OR: [
+                    { fullName: { contains: search, mode: 'insensitive' as const } },
+                    { email: { contains: search, mode: 'insensitive' as const } },
+                  ],
+                },
+              ]
+            : []),
+        ],
       },
       include: {
         companyLinks: {
@@ -41,8 +46,9 @@ contactsRouter.get('/', requirePermission('contact:read'), async (req, res, next
 
 contactsRouter.get('/:id', requirePermission('contact:read'), async (req, res, next) => {
   try {
+    const scopeWhere = getContactScopeWhere(req.auth!);
     const contact = await prisma.contact.findFirst({
-      where: { id: String(req.params.id), organizationId: req.auth!.orgId, deletedAt: null },
+      where: { AND: [scopeWhere, { id: String(req.params.id) }] },
       include: {
         companyLinks: { include: { company: true } },
         opportunities: { include: { opportunity: { include: { stage: true } } } },
@@ -53,6 +59,43 @@ contactsRouter.get('/:id', requirePermission('contact:read'), async (req, res, n
     });
     if (!contact) throw new AppError(404, 'NOT_FOUND', 'Contact not found');
     res.json({ data: contact });
+  } catch (err) {
+    next(err);
+  }
+});
+
+contactsRouter.patch('/:id', requirePermission('contact:write'), async (req, res, next) => {
+  try {
+    const schema = z.object({
+      fullName: z.string().min(2).max(120).optional(),
+      email: z.string().email().nullable().optional(),
+      phone: z.string().max(30).nullable().optional(),
+      consentMarketing: z.boolean().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'Invalid contact details');
+
+    const scopeWhere = getContactScopeWhere(req.auth!);
+    const existing = await prisma.contact.findFirst({
+      where: { AND: [scopeWhere, { id: String(req.params.id) }] },
+    });
+    if (!existing) throw new AppError(404, 'NOT_FOUND', 'Contact not found');
+
+    const updated = await prisma.contact.update({
+      where: { id: existing.id },
+      data: {
+        ...(parsed.data.fullName ? { fullName: parsed.data.fullName.trim() } : {}),
+        ...(parsed.data.email !== undefined
+          ? { email: parsed.data.email, normalizedEmail: parsed.data.email ? normalizeEmail(parsed.data.email) : null }
+          : {}),
+        ...(parsed.data.phone !== undefined
+          ? { phone: parsed.data.phone, normalizedPhone: normalizePhone(parsed.data.phone) }
+          : {}),
+        ...(parsed.data.consentMarketing !== undefined ? { consentMarketing: parsed.data.consentMarketing } : {}),
+        version: { increment: 1 },
+      },
+    });
+    res.json({ data: updated });
   } catch (err) {
     next(err);
   }
@@ -102,7 +145,7 @@ contactsRouter.post('/', requirePermission('contact:write'), async (req, res, ne
               contactId: c.id,
               companyId: link.companyId,
               jobTitle: link.jobTitle ?? null,
-              relationshipType: link.relationshipType,
+              relationshipType: link.relationshipType || 'NOT_SPECIFIED',
               isPrimary: link.isPrimary,
             },
           });
@@ -131,7 +174,7 @@ contactsRouter.post('/:id/companies', requirePermission('contact:write'), async 
     const schema = z.object({
       companyId: z.string().uuid(),
       jobTitle: z.string().max(120).optional().nullable(),
-      relationshipType: z.string().max(60).default('EMPLOYEE'),
+      relationshipType: z.string().max(60).default('NOT_SPECIFIED'),
       isPrimary: z.boolean().default(false),
     });
     const parsed = schema.safeParse(req.body);

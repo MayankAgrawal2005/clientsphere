@@ -109,11 +109,13 @@ export async function runCopilotTurn(params: {
     };
   }
 
-  // Gather authorized CRM context
+  const isRep = params.role === UserRole.SALES_REP;
+  // Gather authorized CRM context (strictly scoped by role & ownership)
   const [overdueTasks, openOpps, knowledge] = await Promise.all([
     prisma.task.findMany({
       where: {
         organizationId: params.organizationId,
+        ...(isRep ? { assigneeId: params.userId } : {}),
         status: { in: ['PENDING', 'IN_PROGRESS'] },
         dueAt: { lt: new Date() },
       },
@@ -121,7 +123,13 @@ export async function runCopilotTurn(params: {
       include: { opportunity: { select: { title: true } }, lead: { select: { fullName: true } } },
     }),
     prisma.opportunity.findMany({
-      where: { organizationId: params.organizationId, deletedAt: null },
+      where: {
+        organizationId: params.organizationId,
+        deletedAt: null,
+        ...(isRep
+          ? { OR: [{ ownerId: params.userId }, { members: { some: { userId: params.userId } } }] }
+          : {}),
+      },
       include: { stage: true, company: { select: { name: true } } },
       take: 5,
     }),
@@ -161,7 +169,7 @@ export async function runCopilotTurn(params: {
                   title: o.title,
                   company: o.company.name,
                   stage: o.stage.name,
-                  valueINR: formatINRFromPaise(o.expectedValuePaise),
+                  valueINR: o.expectedValuePaise !== null ? formatINRFromPaise(o.expectedValuePaise) : 'Budget Unknown',
                 })),
                 knowledgeSnippets: knowledge.map((k) => ({ title: k.title, content: k.content })),
               }),
@@ -181,7 +189,7 @@ export async function runCopilotTurn(params: {
   }
 
   if (!responseText) {
-    const pipelineVal = openOpps.reduce((s, o) => s + o.expectedValuePaise, 0);
+    const pipelineVal = openOpps.reduce((s, o) => s + (o.expectedValuePaise ?? 0), 0);
     responseText = [
       `### Verified CRM Facts (${params.role})`,
       `- **Active Opportunities Sample**: ${openOpps.length} deals totaling ${formatINRFromPaise(pipelineVal)}.`,

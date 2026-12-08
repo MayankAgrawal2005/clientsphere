@@ -66,6 +66,7 @@ opportunitiesRouter.get('/', requirePermission('opportunity:read'), async (req, 
         stage: true,
         owner: { select: { id: true, fullName: true, email: true } },
         members: { include: { user: { select: { id: true, fullName: true, email: true } } } },
+        contacts: { where: { isPrimary: true }, include: { contact: { select: { id: true, fullName: true, email: true } } }, take: 1 },
         tasks: { where: { status: { in: ['PENDING', 'IN_PROGRESS'] } }, select: { id: true, dueAt: true } },
       },
       orderBy: { updatedAt: 'desc' },
@@ -247,6 +248,28 @@ opportunitiesRouter.patch('/:id/stage', requirePermission('opportunity:write'), 
     });
 
     if (targetStage.isWon) {
+      // Ensure automatic customer onboarding handover exists idempotently
+      const supportMember = await prisma.organizationMembership.findFirst({
+        where: { organizationId: req.auth!.orgId, role: 'SUPPORT_USER', isActive: true },
+      });
+      await prisma.customerOnboarding.upsert({
+        where: { opportunityId: opp.id },
+        update: {},
+        create: {
+          organizationId: req.auth!.orgId,
+          opportunityId: opp.id,
+          companyId: opp.companyId,
+          assignedToId: supportMember?.userId ?? null,
+          status: 'NOT_STARTED',
+          dueDate: new Date(Date.now() + 7 * 86400 * 1000),
+          checklistJson: [
+            { step: 'Kickoff call scheduled', done: false },
+            { step: 'Workspace provisioned', done: false },
+            { step: 'Customer training completed', done: false },
+          ],
+        },
+      });
+
       await emitDomainEvent({
         organizationId: req.auth!.orgId,
         eventType: 'OPPORTUNITY_WON',
@@ -254,7 +277,7 @@ opportunitiesRouter.patch('/:id/stage', requirePermission('opportunity:write'), 
           opportunityId: opp.id,
           companyId: opp.companyId,
           ownerId: opp.ownerId,
-          expectedValuePaise: opp.expectedValuePaise,
+          expectedValuePaise: opp.expectedValuePaise ?? 0,
         },
       });
     } else if (targetStage.isLost) {
