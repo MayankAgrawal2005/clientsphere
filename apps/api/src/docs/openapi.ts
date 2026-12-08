@@ -1,0 +1,46 @@
+export const openApiSpec = {
+  openapi: '3.0.3',
+  info: {
+    title: 'ClientSphere Enterprise CRM API',
+    version: '1.0.0',
+    description:
+      'Multi-tenant Enterprise CRM, Sales Pipeline, Workflow Automation & Grounded AI API (/api/v1).',
+  },
+  servers: [{ url: '/api/v1', description: 'API v1' }],
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+  },
+  security: [{ bearerAuth: [] }],
+  paths: {
+    '/auth/login': { post: { summary: 'Authenticate user and issue JWT + HTTP-only cookies', tags: ['Auth'] } },
+    '/auth/refresh': { post: { summary: 'Rotate refresh token and issue new access token', tags: ['Auth'] } },
+    '/auth/logout': { post: { summary: 'Revoke current session and clear cookies', tags: ['Auth'] } },
+    '/auth/me': { get: { summary: 'Get authenticated user profile and organizations', tags: ['Auth'] } },
+    '/staff': { get: { summary: 'List organization staff and invitations', tags: ['Staff'] } },
+    '/staff/invite': { post: { summary: 'Invite staff member via Brevo email (CRM_ADMIN)', tags: ['Staff'] } },
+    '/leads': {
+      get: { summary: 'List tenant-scoped leads with pagination & search', tags: ['Leads'] },
+      post: { summary: 'Create lead with explainable lead score', tags: ['Leads'] },
+    },
+    '/leads/{id}/convert': { post: { summary: 'Transactional lead conversion to Company, Contact & Opportunity', tags: ['Leads'] } },
+    '/contacts': { get: { summary: 'List contacts with M:N company links' }, post: { summary: 'Create contact' } },
+    '/companies': { get: { summary: 'List companies' }, post: { summary: 'Create company' } },
+    '/opportunities': { get: { summary: 'List opportunities' }, post: { summary: 'Create opportunity' } },
+    '/opportunities/{id}/stage': { patch: { summary: 'Validate & transition pipeline stage with optimistic locking' } },
+    '/quotations': { get: { summary: 'List quotations' }, post: { summary: 'Create quotation with paise math' } },
+    '/quotations/{id}/payment-link': { post: { summary: 'Generate Razorpay Test Mode payment link' } },
+    '/campaigns': { get: { summary: 'List marketing campaigns' }, post: { summary: 'Create campaign' } },
+    '/imports/preview': { post: { summary: 'Preview & deduplicate CSV leads via Python FastAPI' } },
+    '/imports/{id}/commit': { post: { summary: 'Persist validated CSV rows transactionally' } },
+    '/automations': { get: { summary: 'List automation rules, executions & failed jobs' }, post: { summary: 'Create automation rule' } },
+    '/support/tickets': { get: { summary: 'List support tickets' }, post: { summary: 'Create support ticket' } },
+    '/support/onboarding': { get: { summary: 'List customer onboarding checklists' } },
+    '/reports/dashboard': { get: { summary: 'Get role dashboard & Python sales intelligence metrics' } },
+    '/ai/copilot': { post: { summary: 'Grounded CRM Copilot turn (RAG + Tenant/Role scoped)' } },
+    '/ai/agent/runs': { post: { summary: 'Start bounded follow-up agent run' } },
+    '/ai/approvals/{id}/decide': { post: { summary: 'Approve or reject AI agent proposal' } },
+    '/ai/mcp/tools': { get: { summary: 'List MCP-compatible CRM tools' } },
+  },
+};
