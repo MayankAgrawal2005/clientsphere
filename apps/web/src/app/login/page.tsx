@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Eye, EyeOff, Layers, Lock, Mail } from 'lucide-react';
 import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api';
 import { useAuth } from '@/components/Providers';
 import { PearlButton } from '@/components/ui/pearl-button';
@@ -14,7 +15,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { refetch } = useAuth();
+  const qc = useQueryClient();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,12 +32,12 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ email, password, rememberMe }),
       });
-      await refetch();
+      qc.setQueryData(['auth', 'me'], { user: res.user, organizations: res.organizations || [] });
       toast.success(`Welcome back, ${res.user?.fullName?.split(' ')[0] || 'there'}`);
       if (res.user?.isSuperAdmin || res.user?.role === 'SUPER_ADMIN') {
-        router.push('/super-admin/dashboard');
+        router.replace('/super-admin/dashboard');
       } else {
-        router.push('/dashboard');
+        router.replace('/dashboard');
       }
     } catch (err: any) {
       const msg = err.message || 'Incorrect email or password. Please try again.';

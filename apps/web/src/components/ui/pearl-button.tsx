@@ -54,7 +54,7 @@ export function PearlButton({
               <span className={styles.sparkleHover} aria-hidden="true">✦</span>
             </>
           ) : null}
-          <span>{children}</span>
+          <span className={styles.labelInner}>{children}</span>
         </span>
       </div>
     </button>

@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Bot,
   Building2,
+  CheckSquare,
   FileSpreadsheet,
   FileText,
   GitBranch,
@@ -44,6 +45,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { label: 'Leads', href: '/dashboard/leads', icon: UserPlus, permission: 'lead:read' },
   { label: 'Sales Pipeline', href: '/dashboard/pipeline', icon: GitBranch, permission: 'opportunity:read' },
+  { label: 'Tasks & Follow-ups', href: '/dashboard/tasks', icon: CheckSquare },
   { label: 'Contacts', href: '/dashboard/contacts', icon: Users, permission: 'contact:read' },
   { label: 'Companies', href: '/dashboard/companies', icon: Building2, permission: 'company:read' },
   { label: 'Quotations', href: '/dashboard/quotations', icon: FileText, permission: 'quotation:read' },

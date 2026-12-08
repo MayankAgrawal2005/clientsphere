@@ -24,6 +24,7 @@ import { useAuth } from '@/components/Providers';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { PearlButton } from '@/components/ui/pearl-button';
 import { NeumorphicLoader } from '@/components/ui/neumorphic-loader';
+import { EmptyState } from '@/components/ui/state-views';
 
 type Tab = 'overview' | 'organizations' | 'users' | 'audit' | 'settings';
 
@@ -268,57 +269,73 @@ export default function SuperAdminDashboardPage() {
                     </select>
                   </div>
 
-                  <div className="cs-card rounded-2xl overflow-hidden">
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-sm">
-                        <thead className="border-b border-[var(--cs-divider)] text-xs uppercase text-[var(--cs-text-muted)]">
-                          <tr>
-                            <th className="px-4 py-3">Organization</th>
-                            <th className="px-4 py-3">Administrator</th>
-                            <th className="px-4 py-3">Users</th>
-                            <th className="px-4 py-3">Status</th>
-                            <th className="px-4 py-3">Registered</th>
-                            <th className="px-4 py-3 text-right">Actions</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[var(--cs-divider)]">
-                          {(orgsRes?.data || []).map((o: any) => (
-                            <tr key={o.id}>
-                              <td className="px-4 py-3 font-semibold">{o.name}</td>
-                              <td className="px-4 py-3 text-xs">
-                                <div>{o.adminName}</div>
-                                <div className="text-[var(--cs-text-muted)]">{o.adminEmail}</div>
-                              </td>
-                              <td className="px-4 py-3 text-xs">{o.userCount}</td>
-                              <td className="px-4 py-3 text-xs">
-                                <span className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                                  o.status === 'ACTIVE'
-                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                                    : o.status === 'SUSPENDED'
-                                      ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
-                                }`}>
-                                  {formatStatusLabel(o.status)}
-                                </span>
-                              </td>
-                              <td className="px-4 py-3 text-xs text-[var(--cs-text-muted)]">{formatKolkataDateTime(o.createdAt)}</td>
-                              <td className="px-4 py-3 text-right">
-                                {o.status !== 'SUSPENDED' ? (
-                                  <button onClick={() => setSuspendTarget(o)} className="cs-btn-danger px-3 py-1 text-xs">
-                                    Suspend
-                                  </button>
-                                ) : (
-                                  <button onClick={() => reactivateMut.mutate(o.id)} className="cs-btn-secondary px-3 py-1 text-xs">
-                                    Reactivate
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  {(orgsRes?.data || []).length === 0 ? (
+                    <div className="p-6">
+                      <EmptyState
+                        icon={Building2}
+                        title={
+                          statusFilter === 'PENDING_VERIFICATION'
+                            ? 'No organizations are awaiting email verification.'
+                            : statusFilter === 'SUSPENDED'
+                              ? 'No suspended organizations.'
+                              : 'No organizations match the selected filter.'
+                        }
+                        description="Organizations will appear here as soon as they register or match your filter criteria."
+                      />
                     </div>
-                  </div>
+                  ) : (
+                    <div className="cs-card rounded-2xl overflow-hidden">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                          <thead className="border-b border-[var(--cs-divider)] text-xs uppercase text-[var(--cs-text-muted)]">
+                            <tr>
+                              <th className="px-4 py-3">Organization</th>
+                              <th className="px-4 py-3">Administrator</th>
+                              <th className="px-4 py-3">Users</th>
+                              <th className="px-4 py-3">Status</th>
+                              <th className="px-4 py-3">Registered</th>
+                              <th className="px-4 py-3 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[var(--cs-divider)]">
+                            {(orgsRes?.data || []).map((o: any) => (
+                              <tr key={o.id}>
+                                <td className="px-4 py-3 font-semibold">{o.name}</td>
+                                <td className="px-4 py-3 text-xs">
+                                  <div>{o.adminName}</div>
+                                  <div className="text-[var(--cs-text-muted)]">{o.adminEmail}</div>
+                                </td>
+                                <td className="px-4 py-3 text-xs">{o.userCount}</td>
+                                <td className="px-4 py-3 text-xs">
+                                  <span className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                                    o.status === 'ACTIVE'
+                                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                                      : o.status === 'SUSPENDED'
+                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                  }`}>
+                                    {formatStatusLabel(o.status)}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-xs text-[var(--cs-text-muted)]">{formatKolkataDateTime(o.createdAt)}</td>
+                                <td className="px-4 py-3 text-right">
+                                  {o.status !== 'SUSPENDED' ? (
+                                    <button onClick={() => setSuspendTarget(o)} className="cs-btn-danger px-3 py-1 text-xs">
+                                      Suspend
+                                    </button>
+                                  ) : (
+                                    <button onClick={() => reactivateMut.mutate(o.id)} className="cs-btn-secondary px-3 py-1 text-xs">
+                                      Reactivate
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

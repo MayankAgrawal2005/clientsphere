@@ -78,7 +78,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <MotionConfig reducedMotion="user">
       <QueryClientProvider client={queryClient}>
         <AuthProviderInner>{children}</AuthProviderInner>
-        <Toaster position="bottom-right" richColors />
+        <Toaster position="top-right" toastOptions={{ duration: 2000 }} richColors />
       </QueryClientProvider>
     </MotionConfig>
   );
