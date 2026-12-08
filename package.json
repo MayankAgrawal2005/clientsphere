@@ -1,0 +1,40 @@
+{
+  "name": "clientsphere",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ClientSphere — Multi-tenant Enterprise CRM, Sales Pipeline & Workflow Automation Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/api",
+    "apps/worker",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,worker,web,py -c cyan,yellow,green,magenta \"npm --workspace=@clientsphere/api run dev\" \"npm --workspace=@clientsphere/worker run dev\" \"npm --workspace=@clientsphere/web run dev\" \"python -m uvicorn app.main:app --app-dir apps/intelligence --port 8000 --reload\"",
+    "build": "npm --workspace=@clientsphere/shared run build && npm --workspace=@clientsphere/api run build && npm --workspace=@clientsphere/worker run build && npm --workspace=@clientsphere/web run build",
+    "lint": "npm --workspace=@clientsphere/shared run lint && npm --workspace=@clientsphere/api run lint && npm --workspace=@clientsphere/web run lint",
+    "typecheck": "npm --workspace=@clientsphere/shared run typecheck && npm --workspace=@clientsphere/api run typecheck && npm --workspace=@clientsphere/worker run typecheck && npm --workspace=@clientsphere/web run typecheck",
+    "test": "npm --workspace=@clientsphere/shared run test && npm --workspace=@clientsphere/api run test && npm --workspace=@clientsphere/web run test && pytest apps/intelligence/tests",
+    "test:integration": "npm --workspace=@clientsphere/api run test:integration",
+    "test:e2e": "npx playwright test",
+    "db:generate": "npx prisma generate --schema=prisma/schema.prisma",
+    "db:migrate": "npx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:dev": "npx prisma migrate dev --schema=prisma/schema.prisma",
+    "db:seed": "npx tsx prisma/seed/index.ts",
+    "ai:eval": "npx tsx ai/evaluations/run_eval.ts",
+    "secret:check": "node scripts/check-secrets.mjs"
+  },
+  "devDependencies": {
+    "@prisma/client": "^6.1.0",
+    "bcryptjs": "^2.4.3",
+    "concurrently": "^9.1.0",
+    "dotenv": "^16.4.7",
+    "prisma": "^6.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
