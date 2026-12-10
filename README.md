@@ -62,17 +62,6 @@ docker compose up --build -d
 - **Swagger Docs**: http://localhost:4000/api/docs
 - **Python Intelligence**: http://localhost:8000
 
-## Synthetic Demo Accounts (Password: `12345678`)
-| Role | Name | Email |
-| :--- | :--- | :--- |
-| CRM Admin | Admin | `admin@demo.clientsphere.test` |
-| Sales Manager | Rahul | `manager@demo.clientsphere.test` |
-| Sales Rep | Amit | `sales@demo.clientsphere.test` |
-| Sales Rep | Neha | `sales2@demo.clientsphere.test` |
-| Marketing User | Priya | `marketing@demo.clientsphere.test` |
-| Support User | Riya | `support@demo.clientsphere.test` |
-
-*(Isolated tenant for cross-tenant tests: `admin@nova.clientsphere.test` / `12345678`)*
 
 ## Automated Tests & Verification
 ```powershell
